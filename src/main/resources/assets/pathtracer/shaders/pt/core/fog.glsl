@@ -83,12 +83,23 @@ void integrateFog(ivec2 cell) {
 	if (solar && maxc(sun) > 0.0001) shaftRange = PT_SUN_SHAFT_RANGE;
 #endif
 	float cone = 0.0;
+#ifdef PT_SHAFT_SAMPLE
+	vec3 tileX = vec3(0);
+	vec3 tileY = vec3(0);
+#endif
 	if (shaftRange > 0.0) {
 		vec3 adjacent = normalize((pt.invViewProj * vec4(ndc + vec2(2.0 * tile / float(pt.resolution.x), 0.0), 0.5, 1.0)).xyz);
 		cone = length(adjacent - dir);
+#ifdef PT_SHAFT_SAMPLE
+		tileX = adjacent - dir;
+		tileY = normalize((pt.invViewProj * vec4(ndc + vec2(0.0, 2.0 * tile / float(pt.resolution.y)), 0.5, 1.0)).xyz) - dir;
+#endif
 		rayQueryEXT rq;
-		rayQueryInitializeEXT(rq, pt_scene, gl_RayFlagsNoneEXT, MASK_TERRAIN, pt.camPos.xyz, 0.0, dir, shaftRange);
-		while (rayQueryProceedEXT(rq)) {}
+		// OMM can classify individual leaf texels as opaque. Only solid terrain may clip a whole fog column.
+		rayQueryInitializeEXT(rq, pt_scene, gl_RayFlagsNoOpaqueEXT, MASK_TERRAIN, pt.camPos.xyz, 0.0, dir, shaftRange);
+		while (rayQueryProceedEXT(rq)) {
+			if (rayQueryGetIntersectionGeometryIndexEXT(rq, false) == 0) rayQueryConfirmIntersectionEXT(rq);
+		}
 		if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
 			visibleDepth = max(0.0, rayQueryGetIntersectionTEXT(rq, true) - 0.002);
 		}
@@ -103,17 +114,40 @@ void integrateFog(ivec2 cell) {
 		float mid = (start + end) * 0.5;
 		vec3 pos = pt.camPos.xyz + dir * mid;
 		vec3 incident = vec3(0);
+#ifdef PT_SHAFT_SAMPLE
+		vec3 shaftIncident = vec3(0);
+#endif
 		if (mid < shaftRange) {
 			float span = min(end, visibleDepth) - start;
 			if (span > 0.0) {
+#ifdef PT_SHAFT_SAMPLE
+				// Resolve narrow canopy gaps near the viewer, then reduce sampling as shafts fade.
+				float density = mix(10.0, 3.0, smoothstep(22.0, 48.0, mid));
+				int taps = clamp(int(ceil(span * density)), 2, 30);
+				vec2 phase = fract(float(z) * vec2(0.75487766, 0.56984029));
+#else
 				int taps = clamp(int(ceil(span * 2.0)), 2, 6);
+#endif
 				shadowPixelFootprint = clamp(cone * mid, 0.125, 0.38);
 				for (int i = 0; i < taps; ++i) {
 					float t = start + (float(i) + 0.5) * span / float(taps);
-					incident += shadowTransmission(pt.camPos.xyz + dir * t, axis, 8192.0, false, vec3(0), vec3(0));
+					vec3 sampleDir = dir;
+#ifdef PT_SHAFT_SAMPLE
+					// Cover the tile across the shaft so a grazing occluder cannot switch every tap together.
+					vec2 sub = fract(phase + float(i) * vec2(0.61803399, 0.41421356)) - 0.5;
+					sampleDir += 1.65 * (tileX * sub.x + tileY * sub.y);
+#endif
+					vec3 visibility = shadowTransmission(pt.camPos.xyz + sampleDir * t, axis, 8192.0, false, vec3(0), vec3(0));
+					incident += visibility;
+#ifdef PT_SHAFT_SAMPLE
+					shaftIncident += PT_SHAFT_SAMPLE(visibility, span / float(taps));
+#endif
 				}
 				shadowPixelFootprint = 0.0;
 				incident *= energy / float(taps);
+#ifdef PT_SHAFT_SAMPLE
+				shaftIncident *= energy / float(taps);
+#endif
 			}
 		} else if (maxc(energy) > 0.0001) {
 			incident = energy * shadowTransmission(pos, axis, 8192.0, false, vec3(0), vec3(0));
@@ -137,11 +171,19 @@ void integrateFog(ivec2 cell) {
 #else
 		vec4 medium = pt_fog_medium(pt.cameraAltitude + dir.y * mid, mid, dot(dir, axis), incident, local);
 #endif
+#ifdef PT_SHAFT_SAMPLE
+		if (mid < shaftRange) medium.rgb += PT_SHAFT_SCATTER(mid, dot(dir, axis), shaftIncident);
+#endif
 		float stepT = exp(-max(medium.a, 0.0) * (end - start));
 		scatter += transmission * (1.0 - stepT) * medium.rgb;
 		transmission *= stepT;
 		int index = (z * size.y + cell.y) * size.x + cell.x;
-		volume.cells[index] = uvec2(packHalf2x16(scatter.rg), packHalf2x16(vec2(scatter.b, 1.0 - transmission)));
+		float opacity = 1.0 - transmission;
+#ifdef PT_SUN_SHAFT_RANGE
+		// The opacity sign marks slices whose light integration stopped at a foreground surface.
+		if (shaftRange > 0.0 && start > visibleDepth + 0.12) opacity = -opacity;
+#endif
+		volume.cells[index] = uvec2(packHalf2x16(scatter.rg), packHalf2x16(vec2(scatter.b, opacity)));
 		start = end;
 	}
 }
@@ -182,13 +224,35 @@ vec4 sampleFog(float depth, vec2 sampleCenter) {
 		vec3 wx = fogWeights(f.x);
 		vec3 wy = fogWeights(f.y);
 		vec4 sum = vec4(0);
+#ifdef PT_SUN_SHAFT_RANGE
+		vec4 valid = vec4(0);
+		float weightSum = 0.0;
+#endif
 		for (int y = 0; y < 3; ++y) {
 			for (int x = 0; x < 3; ++x) {
 				ivec2 c = center + ivec2(x, y) - 1;
-				sum += wx[x] * wy[y] * mix(fogCell(c, z - 1, size), fogCell(c, z, size), layer - float(z));
+				vec4 lower = fogCell(c, z - 1, size);
+				vec4 upper = fogCell(c, z, size);
+				float weight = wx[x] * wy[y];
+#ifdef PT_SUN_SHAFT_RANGE
+				float weightValid = upper.a < 0.0 ? 0.0 : weight;
+				lower.a = abs(lower.a);
+				upper.a = abs(upper.a);
+#endif
+				vec4 contribution = mix(lower, upper, layer - float(z));
+				sum += weight * contribution;
+#ifdef PT_SUN_SHAFT_RANGE
+				valid += weightValid * contribution;
+				weightSum += weightValid;
+#endif
 			}
 		}
+#ifdef PT_SUN_SHAFT_RANGE
+		// Keep the spatial estimate for subpixel gaps with no reliable background samples.
+		return mix(sum, valid / max(weightSum, 0.0001), smoothstep(0.0, 0.12, weightSum));
+#else
 		return sum;
+#endif
 	}
 	return mix(fogPlane(cell, fract(uv), z - 1, size), fogPlane(cell, fract(uv), z, size), layer - float(z));
 }

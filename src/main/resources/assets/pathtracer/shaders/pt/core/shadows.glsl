@@ -35,7 +35,7 @@ vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreM
 		}
 		uvec2 info;
 		float lod;
-		float a = candidateAlpha(rq, localLight ? 0.0 : shadowPixelFootprint, info, lod);
+		float a = candidateAlpha(rq, localLight ? 0.0 : shadowPixelFootprint, info, lod, MATERIAL_WATER | MATERIAL_NETHER_PORTAL);
 		if (texId(info) == 0u && (info.y & TERRAIN_FLAME) != 0u) continue;
 
 		if ((info.y & MATERIAL_NETHER_PORTAL) != 0u) return vec3(0);
@@ -59,6 +59,9 @@ vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreM
 		rayQueryTerminateEXT(rq);
 	}
 	if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT) return vec3(0);
+	#ifdef PT_VOLUME_CLOUDS
+	if (sunlight) transmission *= pt_cloud_shadow(o, d);
+#endif
 	if (sunlight && waterDistance < 16.0 && d.y > 0.0 && tracePass == PASS_TRACE_PRIMARY) {
 		float weight = smoothstep(0.0, 0.3, d.y) * (1.0 - smoothstep(3.0, 16.0, waterDistance))
 			* (1.0 - smoothstep(0.025, 0.12, shadowPixelFootprint));

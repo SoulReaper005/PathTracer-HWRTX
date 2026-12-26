@@ -116,14 +116,14 @@ vec4 skinAlbedo(uvec2 info, vec2 uv, vec4 color) {
 	return color;
 }
 
-float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out float lod) {
+float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out float lod, uint skipFlags) {
 	SectionEntry e = section(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false));
 	int geom = rayQueryGetIntersectionGeometryIndexEXT(rq, false);
 	int prim = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
 	uint q = quadIndex(e, geom, prim);
 	info = infoBuffer(e).q[q];
 	lod = 0.0;
-	if (hasGrassOverlay(e, info)) return 1.0;
+	if ((info.y & skipFlags) != 0u || hasGrassOverlay(e, info)) return 1.0;
 	vec2 uv = hitUV(e, q, prim, rayQueryGetIntersectionBarycentricsEXT(rq, false));
 	uint tex = texId(info);
 	float footprint = max(shadowFootprint, primaryPixelAngle * rayQueryGetIntersectionTEXT(rq, false));
@@ -133,6 +133,12 @@ float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out 
 		vec3 p = positions.p[q * 4 + corners.x];
 		lod = terrainLod(e, q, prim, rayQueryGetWorldRayDirectionEXT(rq), footprint,
 			positions.p[q * 4 + corners.y] - p, positions.p[q * 4 + corners.z] - p);
+		if (layerOf(info) == 1 && lod > 0.0) {
+			vec3 delta = rayQueryGetWorldRayOriginEXT(rq) - pt.camPos.xyz
+				+ rayQueryGetWorldRayDirectionEXT(rq) * rayQueryGetIntersectionTEXT(rq, false);
+			float start2 = pt.cutoutFilterStart * pt.cutoutFilterStart;
+			lod *= smoothstep(start2, 1.96 * start2, dot(delta, delta));
+		}
 	}
 	if (isCrystalBeam(info)) uv = fract(uv);
 	vec4 color = sampleAlbedo(tex, uv, lod);
@@ -140,6 +146,10 @@ float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out 
 	float a = color.a;
 
 	return tex == 0u ? a : a * (float(info.x >> 24) / 255.0);
+}
+
+float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out float lod) {
+	return candidateAlpha(rq, shadowFootprint, info, lod, 0u);
 }
 
 struct Hit { int entry; int geom; int prim; vec2 bary; float t; };
@@ -151,7 +161,7 @@ bool traceSegment(vec3 o, vec3 d, bool skipGlass, float limit, uint flags, uint 
 		if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionTriangleEXT) {
 			uvec2 info;
 			float lod;
-			float alpha = candidateAlpha(rq, 0.0, info, lod);
+			float alpha = candidateAlpha(rq, 0.0, info, lod, MATERIAL_GLASS);
 			bool glass = (info.y & MATERIAL_GLASS) != 0u;
 			if (glass ? !skipGlass : alpha > mix(PT_ALPHA_CUTOFF, 0.38, clamp(lod * 0.5, 0.0, 1.0))) rayQueryConfirmIntersectionEXT(rq);
 		}
@@ -174,12 +184,16 @@ uvec2 hitInfo(Hit hit) {
 	return infoBuffer(e).q[quadIndex(e, hit.geom, hit.prim)];
 }
 
-bool traceSceneGeometry(vec3 origin, vec3 direction, uint mask, out Hit backdrop, out Hit glass) {
+bool traceSceneGeometry(vec3 origin, vec3 direction, uint mask, float limit, out Hit backdrop, out Hit glass) {
 	glass.t = 0.0;
-	if (!traceSegment(origin, direction, false, 8192.0, gl_RayFlagsNoneEXT, mask, backdrop)) return false;
+	if (!traceSegment(origin, direction, false, limit, gl_RayFlagsNoneEXT, mask, backdrop)) return false;
 	if ((hitInfo(backdrop).y & MATERIAL_GLASS) == 0u) return true;
 	glass = backdrop;
-	return traceSegment(origin, direction, true, 8192.0, gl_RayFlagsNoneEXT, mask, backdrop);
+	return traceSegment(origin, direction, true, limit, gl_RayFlagsNoneEXT, mask, backdrop);
+}
+
+bool traceSceneGeometry(vec3 origin, vec3 direction, uint mask, out Hit backdrop, out Hit glass) {
+	return traceSceneGeometry(origin, direction, mask, 8192.0, backdrop, glass);
 }
 
 bool traceSceneGeometry(vec3 origin, vec3 direction, out Hit backdrop, out Hit glass) {
@@ -199,13 +213,17 @@ vec3 glassFilter(uvec2 info, float alpha, bool shadow) {
 
 vec3 glassAlongRay(vec3 origin, vec3 direction, float farDistance) {
 	rayQueryEXT rq;
-	rayQueryInitializeEXT(rq, pt_scene, gl_RayFlagsNoOpaqueEXT, MASK_SCENE, origin, 0.0, direction, farDistance);
+	rayQueryInitializeEXT(rq, pt_scene, gl_RayFlagsCullOpaqueEXT, MASK_SCENE, origin, 0.0, direction, farDistance);
 	vec3 transmission = vec3(1);
 	while (rayQueryProceedEXT(rq)) {
-		uvec2 info;
-		float lod;
-		float alpha = candidateAlpha(rq, 0.0, info, lod);
-		if ((info.y & MATERIAL_GLASS) != 0u) transmission *= glassFilter(info, alpha, false);
+		if (rayQueryGetIntersectionGeometryIndexEXT(rq, false) != 2) continue;
+		SectionEntry e = section(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false));
+		int prim = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);
+		uint q = quadIndex(e, 2, prim);
+		uvec2 info = infoBuffer(e).q[q];
+		if ((info.y & MATERIAL_GLASS) == 0u) continue;
+		vec2 uv = hitUV(e, q, prim, rayQueryGetIntersectionBarycentricsEXT(rq, false));
+		transmission *= glassFilter(info, sampleAlbedo(0u, uv, 0.0).a, false);
 	}
 	return transmission;
 }

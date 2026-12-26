@@ -1,4 +1,6 @@
 {
+  "pathtracer.frame_generation": "Генерация кадров ×2",
+  "pathtracer.frame_generation.tooltip": "Экспериментальная интерполяция LuxelWave по векторам движения NVIDIA Ray Reconstruction. Возможны рост задержки и артефакты на движущихся объектах.",
   "pathtracer.reflex.off": "Выкл.",
   "pathtracer.reflex.on": "Вкл.",
   "pathtracer.reflex.boost": "Вкл. + Boost",
@@ -57,9 +59,9 @@
   "pathtracer.denoiser.builtin": "Встроенный",
   "pathtracer.denoiser.nvidia": "NVIDIA",
   "pathtracer.diffuse_rays": "Диффузные лучи",
-  "pathtracer.diffuse_rays.tooltip": "Максимум лучей на выборку GI. На ярко освещённых поверхностях лучей меньше.",
+  "pathtracer.diffuse_rays.tooltip": "Максимум направлений на выборку GI без Ray Reconstruction. С Ray Reconstruction используется одно новое направление.",
   "pathtracer.half_res_rr_gi": "GI ½ для NVIDIA RR",
   "pathtracer.half_res_rr_gi.tooltip": "Одна проба рассеянного света на 2×2 пикселя. Ускоряет трассировку, но мелкие детали освещения могут мерцать.",
   "pathtracer.diffuse_bounces": "Отскоки GI",
-  "pathtracer.diffuse_bounces.tooltip": "Второй отскок использует мировой кэш GI."
+  "pathtracer.diffuse_bounces.tooltip": "Сколько раз свет может отразиться. Третий отскок осветляет глубокие тени в помещениях и увеличивает нагрузку на GPU."
 }

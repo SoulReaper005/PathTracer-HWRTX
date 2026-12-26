@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 final class ShaderCache {
-	private static final int LIMIT = 16;
+	private static final int LIMIT = 128;
 	private static final int MAX_BYTES = 16 * 1024 * 1024;
 
 	private ShaderCache() {}

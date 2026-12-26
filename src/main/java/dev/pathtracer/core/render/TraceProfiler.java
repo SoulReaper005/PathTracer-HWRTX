@@ -19,7 +19,7 @@ import static org.lwjgl.vulkan.VK13.*;
 
 final class TraceProfiler implements AutoCloseable {
 	enum Pass {
-		PRIMARY, DIFFUSE_OR_RR_INPUTS, SPECULAR_OR_RR_EVALUATE, SPATIAL_FILTER, RESOLVE, CACHE_UPDATE, COPY
+		FOG, PRIMARY, DIFFUSE_OR_RR_INPUTS, SPECULAR_OR_RR_EVALUATE, SPATIAL_FILTER, RESOLVE, CACHE_UPDATE, COPY
 	}
 
 	enum CachePass {
@@ -66,7 +66,14 @@ final class TraceProfiler implements AutoCloseable {
 		if (!enabled()) return;
 
 		for (Pass pass : PASSES) {
-			timings.addProperty(pass.name().toLowerCase(Locale.ROOT), passTimers.ms(pass.ordinal()));
+			double ms = passTimers.ms(pass.ordinal());
+
+			if (pass == Pass.PRIMARY) {
+				timings.addProperty("primary_only", ms);
+				ms += passTimers.ms(Pass.FOG.ordinal());
+			}
+
+			timings.addProperty(pass.name().toLowerCase(Locale.ROOT), ms);
 		}
 
 		if (queueFraction < 0) return;

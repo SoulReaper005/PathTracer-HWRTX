@@ -10,12 +10,14 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
+import dev.pathtracer.core.render.FrameGeneration;
 import dev.pathtracer.core.render.HdrPresenter;
 import dev.pathtracer.core.vk.VkCtx;
 import dev.pathtracer.mc.HdrDisplay;
 import dev.pathtracer.mc.PathTracer;
 import dev.pathtracer.mc.PathTracerClient;
 import dev.pathtracer.mc.Reflex;
+import it.unimi.dsi.fastutil.longs.LongList;
 import org.lwjgl.system.MemoryStack;
 import static org.lwjgl.sdl.SDLProperties.SDL_GetFloatProperty;
 import static org.lwjgl.sdl.SDLVideo.SDL_GetWindowProperties;
@@ -43,6 +45,10 @@ public class VulkanGpuSurfaceMixin {
 	@Shadow @Final private VulkanDevice device;
 	@Shadow @Final private long surface;
 	@Shadow @Final private int swapchainImageFormat;
+	@Shadow private long swapchain;
+	@Shadow @Final private LongList swapchainImages;
+	@Shadow private long[] presentSemaphores;
+	@Unique private FrameGeneration pathtracer$generation;
 	@Unique private boolean pathtracer$requested;
 	@Unique private boolean pathtracer$supported;
 	@Unique private boolean pathtracer$hdr;
@@ -154,15 +160,28 @@ public class VulkanGpuSurfaceMixin {
 	@WrapOperation(method = "present", at = @At(value = "INVOKE",
 			target = "Lorg/lwjgl/vulkan/KHRSwapchain;vkQueuePresentKHR(Lorg/lwjgl/vulkan/VkQueue;Lorg/lwjgl/vulkan/VkPresentInfoKHR;)I"))
 	private int pathtracer$queuePresent(VkQueue queue, VkPresentInfoKHR info, Operation<Integer> original) {
+		int generated = VK_SUCCESS;
+		if (pathtracer$generation != null) {
+			generated = pathtracer$generation.present(queue, swapchain, presentSemaphores);
+			if (generated < 0) return generated;
+		}
+
 		pathtracer$reflex.beforePresent();
 		int result = original.call(queue, info);
 		pathtracer$reflex.afterPresent();
-		return result;
+		return result == VK_SUCCESS ? generated : result;
 	}
 
 	@Inject(method = "destroySwapchain", at = @At(value = "INVOKE",
 			target = "Lorg/lwjgl/vulkan/KHRSwapchain;vkDestroySwapchainKHR(Lorg/lwjgl/vulkan/VkDevice;JLorg/lwjgl/vulkan/VkAllocationCallbacks;)V"))
 	private void pathtracer$releaseReflex(CallbackInfo ci) {
+		if (pathtracer$generation != null) {
+			pathtracer$generation.close();
+			pathtracer$generation = null;
+		}
+
+		if (pathtracer$presenter != null) pathtracer$presenter.releaseImages();
+
 		if (pathtracer$reflex != null) {
 			pathtracer$reflex.close();
 			pathtracer$reflex = null;
@@ -196,8 +215,22 @@ public class VulkanGpuSurfaceMixin {
 				float headroom = SDL_GetFloatProperty(pathtracer$windowProperties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f);
 				peak = Float.isFinite(headroom) && headroom >= 1.0f ? white * headroom : Math.max(white, 12.5f);
 			}
-			source = pathtracer$presenter.record(cb, submit, view.vkImageView(), view.getWidth(0), view.getHeight(0),
-					world, white, peak, colorMode, PathTracer.get().vignetteTint());
+			int w = view.getWidth(0);
+			int h = view.getHeight(0);
+			boolean capture = PathTracer.get().frameGenerationRequested() && world != null && world.motionView() != 0L
+					&& w == world.width() && h == world.height();
+			boolean generate = false;
+
+			if (capture && pathtracer$presenter.hasHistory(world)) {
+				if (pathtracer$generation == null) pathtracer$generation = new FrameGeneration(device.vkDevice());
+				generate = pathtracer$generation.acquire(vkEncoder, submit, swapchain, presentSemaphores);
+			}
+
+			source = pathtracer$presenter.record(cb, submit, view.vkImageView(), w, h,
+					world, white, peak, colorMode, PathTracer.get().vignetteTint(), capture, generate);
+
+			if (generate) pathtracer$generation.blit(cb, pathtracer$presenter.midpoint(), swapchainImages, regions, filter);
+
 			sourceLayout = VK_IMAGE_LAYOUT_GENERAL;
 		}
 		original.call(cb, source, sourceLayout, destination, destinationLayout, regions, filter);

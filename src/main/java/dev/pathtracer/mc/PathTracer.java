@@ -11,6 +11,7 @@ import dev.pathtracer.core.render.AccelManager;
 import dev.pathtracer.core.render.CutoutAtlas;
 import dev.pathtracer.core.render.DlssMode;
 import dev.pathtracer.mc.entity.EntityCapture;
+import dev.pathtracer.core.render.FrameGeneration;
 import dev.pathtracer.core.render.FrameParams;
 import dev.pathtracer.core.render.LightGrid;
 import dev.pathtracer.core.render.NgxRayReconstruction;
@@ -35,10 +36,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.VkCommandBuffer;
 
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -212,6 +211,15 @@ public final class PathTracer {
 		config.save();
 	}
 
+	public boolean frameGenerationRequested() {
+		return config.frameGeneration;
+	}
+
+	public void setFrameGeneration(boolean enabled) {
+		config.frameGeneration = enabled;
+		config.save();
+	}
+
 	public boolean hdrRequested() { return config.hdr; }
 
 	public void setHdrRequested(boolean hdr) {
@@ -290,7 +298,7 @@ public final class PathTracer {
 		frame.rayReconstruction = rayReconstructionEnabled();
 		frame.dlss = dlssMode();
 		frame.halfResRrGi = config.halfResRrGi;
-		frame.secondBounce = diffuseBounces() == 2;
+		frame.diffuseBounces = diffuseBounces();
 		frame.renderDistanceBlocks = radius * 16;
 
 		int blasBuilt;
@@ -314,7 +322,7 @@ public final class PathTracer {
 			prof.begin(pBlas);
 			int pendingBefore = accel.pendingCount();
 			accel.buildPending(cb, slot);
-			accel.updateCamera(cam.pos.x, cam.pos.y, cam.pos.z);
+			accel.updateCamera(cam.pos.x, cam.pos.y, cam.pos.z, frame);
 			blasBuilt = Math.max(0, pendingBefore - accel.pendingCount());
 			prof.end(pBlas);
 			timers.mark(cb, slot, 2);
@@ -363,7 +371,7 @@ public final class PathTracer {
 				lights.update(camSX, camSY, camSZ, Math.min(radius, 32), level.getMinSectionY(), level.getMaxSectionY(), ax, ay, az);
 			prof.end(pLights);
 			prof.begin(pLightUpload);
-			lights.upload(ax, ay, az);
+			lights.upload(cb, ax, ay, az);
 			prof.end(pLightUpload);
 			long[] blockMaps = pbr.lookup(TextureAtlas.LOCATION_BLOCKS);
 			frame.normalView = blockMaps[0];
@@ -503,12 +511,7 @@ public final class PathTracer {
 	}
 
 	private void buildPipelines(PreparedShader prepared) {
-		ByteBuffer code = MemoryUtil.memAlloc(prepared.spirv().length);
-		try {
-			renderer.prepareShader(code.put(prepared.spirv()).flip());
-		} finally {
-			MemoryUtil.memFree(code);
-		}
+		renderer.prepareShader(prepared.spirv());
 	}
 
 	private void uploadReloadTextures() {
@@ -535,7 +538,7 @@ public final class PathTracer {
 
 	private CompletableFuture<Void> bootstrap(Executor prepare, Executor apply) {
 		if (PathTracerClient.isBlockedByOtherMods()) {
-			disable("Iris is installed: the path tracer and Iris cannot run together (РЎ2)");
+			disable("Iris is installed: the path tracer and Iris cannot run together (Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–2)");
 			return CompletableFuture.completedFuture(null);
 		}
 		GpuDevice device = RenderSystem.getDevice();
@@ -651,14 +654,40 @@ public final class PathTracer {
 			return CompletableFuture.failedFuture(new IllegalStateException(unsupportedReason));
 		}
 
+		return switchPack(id, null, Map.of());
+	}
+
+	public CompletableFuture<Void> applyShaderPackOptions(ShaderPack candidate, Map<String, String> values) {
+		if (switchingPack || resourceReload) {
+			return CompletableFuture.failedFuture(new IllegalStateException("Reload already in progress"));
+		}
+
+		if (values.equals(config.optionsFor(candidate.id))) return CompletableFuture.completedFuture(null);
+
+		return switchPack(candidate.id, candidate, Map.copyOf(values));
+	}
+
+	private CompletableFuture<Void> switchPack(String id, ShaderPack settingsPack, Map<String, String> options) {
 		switchStarted = System.nanoTime();
 		switchingPack = true;
 		Executor worker = ForkJoinPool.commonPool();
 		Minecraft client = Minecraft.getInstance();
 		boolean initial = state == State.UNINITIALIZED;
 
-		return ShaderPreparation.prepare(shaderPackDirectory(), config, id, initial, false, worker)
+		boolean settings = settingsPack != null;
+		boolean install = !settings || state == State.ACTIVE && pack != null && id.equals(pack.id);
+		CompletableFuture<PreparedShader> preparation;
+
+		if (settings) {
+			preparation = CompletableFuture.supplyAsync(() -> ShaderPreparation.compileOptions(settingsPack, options), worker);
+		} else {
+			preparation = ShaderPreparation.prepare(shaderPackDirectory(), config, id, initial, false, worker);
+		}
+
+		return preparation
 				.thenComposeAsync(prepared -> {
+					if (!install) return CompletableFuture.completedFuture(null);
+
 					if (initial) {
 						startupPackId = id;
 						startupShader = CompletableFuture.completedFuture(prepared);
@@ -672,6 +701,19 @@ public final class PathTracer {
 					}, client);
 				}, client)
 				.thenRunAsync(() -> {
+					if (settings) {
+						config.putOptions(id, options);
+						config.save();
+						if (install) packError = null;
+
+						if (initial && id.equals(startupPackId)) {
+							startupShader = null;
+							prepareStartupShader();
+						}
+
+						return;
+					}
+
 					if (state != State.ACTIVE) throw new IllegalStateException(unsupportedReason);
 
 					config.pack = id;
@@ -702,16 +744,14 @@ public final class PathTracer {
 	public String saveShaderPackOptions(ShaderPack candidate, Map<String, String> values) {
 		if (values.equals(config.optionsFor(candidate.id))) return null;
 		try {
-			ByteBuffer spirv = PackCompiler.compile(candidate, values, ShaderPreparation.shaderCache());
-			try {
-				if (state == State.ACTIVE && pack != null && pack.id.equals(candidate.id)) {
-					renderer.setShader(spirv);
-					pack = candidate;
-					packError = null;
-				}
-			} finally {
-				MemoryUtil.memFree(spirv);
+			byte[][] spirv = PackCompiler.compile(candidate, values, ShaderPreparation.shaderCache());
+
+			if (state == State.ACTIVE && pack != null && pack.id.equals(candidate.id)) {
+				renderer.setShader(spirv);
+				pack = candidate;
+				packError = null;
 			}
+
 			config.putOptions(candidate.id, values);
 			if (state == State.UNINITIALIZED) startupShader = null;
 			config.save();
@@ -731,12 +771,7 @@ public final class PathTracer {
 		long t0 = System.nanoTime();
 		try {
 			ShaderPack candidate = readShaderPack(selectedShaderPack());
-			ByteBuffer spirv = PackCompiler.compile(candidate, config.optionsFor(candidate.id), ShaderPreparation.shaderCache());
-			try {
-				renderer.setShader(spirv);
-			} finally {
-				MemoryUtil.memFree(spirv);
-			}
+			renderer.setShader(PackCompiler.compile(candidate, config.optionsFor(candidate.id), ShaderPreparation.shaderCache()));
 			pack = candidate;
 			packError = null;
 			PathTracerClient.LOGGER.info("[pathtracer] pack '{}' compiled in {} ms", pack.name, (System.nanoTime() - t0) / 1_000_000);
@@ -810,10 +845,12 @@ public final class PathTracer {
 		}
 	}
 
-	public int diffuseBounces() { return config.diffuseBounces >= 2 ? 2 : 1; }
+	public int diffuseBounces() {
+		return Math.clamp(config.diffuseBounces, 1, 3);
+	}
 
 	public void setDiffuseBounces(int bounces) {
-		config.diffuseBounces = bounces == 2 ? 2 : 1;
+		config.diffuseBounces = Math.clamp(bounces, 1, 3);
 		if (renderer != null) renderer.resetWorldCache();
 		config.save();
 	}
@@ -892,6 +929,9 @@ public final class PathTracer {
 		o.addProperty("state", state.name().toLowerCase(java.util.Locale.ROOT));
 		o.addProperty("enabled", config.enabled);
 		o.addProperty("active", isActive());
+		o.addProperty("frame_generation_requested", frameGenerationRequested());
+		o.addProperty("generated_presents", FrameGeneration.presented());
+		o.addProperty("generation_skips", FrameGeneration.skipped());
 		o.addProperty("reflex_requested", reflexMode().name());
 		o.addProperty("reflex_available", Reflex.available());
 		o.addProperty("reflex_active", Reflex.activeMode().name());
@@ -904,6 +944,8 @@ public final class PathTracer {
 		o.addProperty("dlss", dlssMode().name());
 		o.addProperty("render_width", renderer == null ? 0 : renderer.renderWidth());
 		o.addProperty("render_height", renderer == null ? 0 : renderer.renderHeight());
+		o.addProperty("cloud_width", renderer == null ? 0 : renderer.cloudWidth());
+		o.addProperty("cloud_height", renderer == null ? 0 : renderer.cloudHeight());
 		o.addProperty("denoiser", denoiser().name().toLowerCase(java.util.Locale.ROOT));
 		o.addProperty("ray_reconstruction", renderer != null && renderer.rayReconstructionActive());
 		o.addProperty("ray_reconstruction_requested", rayReconstructionEnabled());
@@ -936,6 +978,7 @@ public final class PathTracer {
 		}
 		o.addProperty("pack_error", packError);
 		o.addProperty("sections", accel.sectionCount());
+		o.addProperty("omm_range_blocks", accel.opacityRange());
 		o.addProperty("sections_pending", accel.pendingCount());
 		o.addProperty("sections_dirty", world.dirtyCount());
 		o.addProperty("sections_meshing", world.inFlight());

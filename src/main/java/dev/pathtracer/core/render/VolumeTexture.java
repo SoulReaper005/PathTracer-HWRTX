@@ -17,7 +17,7 @@ import java.util.zip.GZIPInputStream;
 
 import static org.lwjgl.vulkan.VK13.*;
 
-final class AcesLut implements AutoCloseable {
+final class VolumeTexture implements AutoCloseable {
 	private static final int SIZE = 65;
 	private static final int BYTES = SIZE * SIZE * SIZE * 8;
 	private static final String ROOT = "/assets/pathtracer/luts/";
@@ -26,12 +26,18 @@ final class AcesLut implements AutoCloseable {
 	private final FrameRing ring;
 	private final Img image;
 	final long sampler;
+	private final int depth;
 	private Buf staging;
 
-	AcesLut(VkCtx ctx, FrameRing ring, byte[] data) {
+	VolumeTexture(VkCtx ctx, FrameRing ring, byte[] data) {
+		this(ctx, ring, data, SIZE, SIZE, SIZE, VK_FORMAT_R16G16B16A16_SFLOAT);
+	}
+
+	VolumeTexture(VkCtx ctx, FrameRing ring, byte[] data, int width, int height, int depth, int format) {
+		this.depth = depth;
 		this.ctx = ctx;
 		this.ring = ring;
-		image = new Img(ctx, SIZE, SIZE, SIZE, VK_FORMAT_R16G16B16A16_SFLOAT,
+		image = new Img(ctx, width, height, depth, format,
 				VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			var handle = stack.mallocLong(1);
@@ -40,25 +46,48 @@ final class AcesLut implements AutoCloseable {
 					.mipmapMode(VK_SAMPLER_MIPMAP_MODE_NEAREST)
 					.addressModeU(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE)
 					.addressModeV(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE)
-					.addressModeW(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE), null, handle), "create ACES LUT sampler");
+					.addressModeW(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE), null, handle), "create volume sampler");
 			sampler = handle.get(0);
 		}
-		staging = Buf.staging(ctx, BYTES);
-		MemoryUtil.memByteBuffer(staging.mapped, BYTES).put(data);
+		staging = Buf.staging(ctx, data.length);
+		MemoryUtil.memByteBuffer(staging.mapped, data.length).put(data);
 	}
 
 	static byte[] read(boolean hdr) {
 		String path = ROOT + (hdr ? "aces2-scrgb.rgba16f.gz" : "aces2-srgb.rgba16f.gz");
-		try (var resource = AcesLut.class.getResourceAsStream(path)) {
+		return read(path, BYTES);
+	}
+
+	static byte[] read(String path, int bytes) {
+		try (var resource = VolumeTexture.class.getResourceAsStream(path)) {
 			if (resource == null) throw new IOException("Missing " + path);
 			try (var gzip = new GZIPInputStream(resource)) {
-				byte[] data = gzip.readNBytes(BYTES + 1);
-				if (data.length != BYTES) throw new IOException("Invalid ACES LUT size " + data.length);
+				byte[] data = gzip.readNBytes(bytes + 1);
+				if (data.length != bytes) throw new IOException("Invalid volume size for " + path + ": " + data.length);
 				return data;
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	void replaceCloud(VkCommandBuffer cb, int slot, byte[] data) {
+		Buf tile = Buf.staging(ctx, data.length);
+		MemoryUtil.memByteBuffer(tile.mapped, data.length).put(data);
+		Vk.barrier(cb, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+				VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			var copy = VkBufferImageCopy.calloc(1, stack);
+			copy.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+			copy.imageOffset().set(slot % 8 * 128, slot / 8 * 72, 0);
+			copy.imageExtent().set(128, 72, depth);
+			vkCmdCopyBufferToImage(cb, tile.handle, image.image, VK_IMAGE_LAYOUT_GENERAL, copy);
+		}
+
+		Vk.barrier(cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+				VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+		ring.retire(tile);
 	}
 
 	boolean needsUpload() { return staging != null; }
@@ -73,7 +102,7 @@ final class AcesLut implements AutoCloseable {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			var copy = VkBufferImageCopy.calloc(1, stack);
 			copy.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-			copy.imageExtent().set(SIZE, SIZE, SIZE);
+			copy.imageExtent().set(image.width, image.height, depth);
 			vkCmdCopyBufferToImage(cb, staging.handle, image.image, VK_IMAGE_LAYOUT_GENERAL, copy);
 		}
 		Vk.barrier(cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,

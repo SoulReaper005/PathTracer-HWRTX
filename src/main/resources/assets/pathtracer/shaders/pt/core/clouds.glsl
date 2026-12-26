@@ -1,3 +1,17 @@
+#ifdef PT_VOLUME_CLOUDS
+bool traceClouds(vec3 o, vec3 d, float tMax, out float tHit, out vec3 n, out vec3 color) {
+	n = vec3(0);
+	return pt_trace_volume(o, d, tMax, tHit, color);
+}
+
+vec3 cloudRadiance(vec3 n, vec3 color) {
+	return color;
+}
+#else
+vec3 cloudRadiance(vec3 n, vec3 color) {
+	return pt_cloud(n, color * pt.cloudB.rgb);
+}
+
 bool cloudFilled(ivec2 cell, out vec3 color) {
 	ivec2 size = textureSize(pt_clouds, 0);
 	vec4 t = texelFetch(pt_clouds, ivec2(((cell % size) + size) % size), 0);
@@ -59,4 +73,14 @@ bool traceClouds(vec3 o, vec3 d, float tMax, out float tHit, out vec3 n, out vec
 		if (t > t1) return false;
 	}
 	return false;
+}
+
+#endif
+
+bool traceBounceClouds(vec3 o, vec3 d, float tMax, out float tHit, out vec3 n, out vec3 color) {
+#ifdef PT_VOLUME_CLOUDS
+	return false;
+#else
+	return traceClouds(o, d, tMax, tHit, n, color);
+#endif
 }

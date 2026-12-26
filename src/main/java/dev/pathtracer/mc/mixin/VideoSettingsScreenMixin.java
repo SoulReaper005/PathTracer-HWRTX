@@ -52,7 +52,13 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 		reflex.active = Reflex.available();
 		reflex.setTooltip(Tooltip.create(Component.translatable(Reflex.available()
 				? "pathtracer.reflex.tooltip" : "pathtracer.reflex.unavailable")));
-		list.addBig(reflex);
+		if (nvidiaAvailable) {
+			var generation = pathtracer$toggle("frame_generation", tracer.frameGenerationRequested(), tracer::setFrameGeneration);
+			generation.setTooltip(Tooltip.create(Component.translatable("pathtracer.frame_generation.tooltip")));
+			list.addSmall(reflex, generation);
+		} else {
+			list.addBig(reflex);
+		}
 
 		list.addSmall(pathtracer$toggle("diffuse_gi", tracer.diffuseGiEnabled(), tracer::setDiffuseGi),
 				pathtracer$toggle("reflections", tracer.specularGiEnabled(), tracer::setSpecularGi));
@@ -61,7 +67,7 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 				.create(Component.translatable("pathtracer.diffuse_rays"), (button, value) -> tracer.setDiffuseRays(value));
 		rays.setTooltip(Tooltip.create(Component.translatable("pathtracer.diffuse_rays.tooltip")));
 		var bounces = CycleButton.builder(value -> Component.literal(value.toString()), tracer.diffuseBounces())
-				.withValues(1, 2)
+				.withValues(1, 2, 3)
 				.create(Component.translatable("pathtracer.diffuse_bounces"), (button, value) -> tracer.setDiffuseBounces(value));
 		bounces.setTooltip(Tooltip.create(Component.translatable("pathtracer.diffuse_bounces.tooltip")));
 		list.addSmall(rays, bounces);

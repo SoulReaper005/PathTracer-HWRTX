@@ -1,45 +1,66 @@
-vec3 sampleBounce(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng) {
-	if (dot(ng, wi) <= 0.0) return vec3(0);
-	vec3 origin = pos + ng * 0.002;
-	Hit hit, glass;
-	bool hasSurface = traceSceneGeometry(origin, wi, hit, glass);
-	float limit = hasSurface ? hit.t : 8192.0;
-	float tCloud;
-	vec3 cloudNormal, cloudColor;
-	vec3 light;
-	if (traceClouds(origin, wi, limit, tCloud, cloudNormal, cloudColor)) {
-		bool previous = pt_indirectSky;
-		pt_indirectSky = true;
-		light = pt_cloud(cloudNormal, cloudColor * pt.cloudB.rgb) * ptSkyLightScale;
-		pt_indirectSky = previous;
-		limit = tCloud;
-	} else if (hasSurface) {
+vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, int steps) {
+	vec3 radiance = vec3(0);
+	vec3 throughput = vec3(1);
+	for (int stepIndex = 0; stepIndex < steps; ++stepIndex) {
+		if (dot(ng, wi) <= 0.0) break;
+		vec3 origin = pos + ng * 0.002;
+		Hit hit, glass;
+		bool hasSurface = traceSceneGeometry(origin, wi, hit, glass);
+		float limit = hasSurface ? hit.t : 8192.0;
+		float tCloud;
+		vec3 cloudNormal, cloudColor;
+		vec3 light;
 		vec3 lastNormal;
-		uint material;
-		bool dynamicSurface;
-		PtSurface last = readSurface(wi, hit, lastNormal, material, dynamicSurface);
+		PtSurface last;
+		bool continuePath = false;
+		if (traceBounceClouds(origin, wi, limit, tCloud, cloudNormal, cloudColor)) {
+			bool previous = pt_indirectSky;
+			pt_indirectSky = true;
+			light = cloudRadiance(cloudNormal, cloudColor) * ptSkyLightScale;
+			pt_indirectSky = previous;
+			limit = tCloud;
+		} else if (hasSurface) {
+			if (section(hit.entry).packedUV == 0u) break;
+			uint material;
+			bool dynamicSurface;
+			continuePath = true;
+			last = readSurface(wi, hit, lastNormal, material, dynamicSurface);
 
-		if (dynamicSurface) return vec3(0);
-		light = directLight(last, lastNormal, origin + wi * hit.t, wi, maxc(last.emission) > 0.0,
-			true, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, diffuseHash(rng), false);
-	} else {
-		bool previous = pt_indirectSky;
-		pt_indirectSky = true;
-		light = pt_sky(wi) * (pt.sunDir.w > 0.0 ? ptSkyLightScale : 1.0);
-		pt_indirectSky = previous;
-	}
+			light = directLight(last, lastNormal, origin + wi * hit.t, wi, maxc(last.emission) > 0.0,
+				true, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, diffuseHash(rng), false);
+		} else {
+			bool previous = pt_indirectSky;
+			pt_indirectSky = true;
+			light = pt_sky(wi) * (pt.sunDir.w > 0.0 ? ptSkyLightScale : 1.0);
+			pt_indirectSky = previous;
+		}
 #ifdef PT_NETHER_LIT_SCATTER
-	if (pt.params.z == 1.0 && hasSurface) light += pt_nether_scatter(limit, light);
+		if (pt.params.z == 1.0 && hasSurface) light += pt_nether_scatter(limit, light);
 #elif defined(PT_NETHER_SCATTER)
-	if (pt.params.z == 1.0 && hasSurface) light += pt_nether_scatter(limit);
+		if (pt.params.z == 1.0 && hasSurface) light += pt_nether_scatter(limit);
 #endif
-	if (glass.t > 0.0 && glass.t < limit) light *= glassAlongRay(origin, wi, limit);
-	return light * surface.albedo * (1.0 - surface.metallic) * (1.0 - surface.f0) * surface.ao;
+		if (glass.t > 0.0 && glass.t < limit) throughput *= glassAlongRay(origin, wi, limit);
+		throughput *= surface.albedo * (1.0 - surface.metallic) * (1.0 - surface.f0) * surface.ao;
+		radiance += throughput * light;
+		if (!continuePath || stepIndex + 1 == steps) break;
+
+		pos = origin + wi * hit.t;
+		ng = lastNormal;
+		surface = last;
+		rng = diffuseHash(rng ^ 0xc2149b75u);
+		wi = diffuseDirection(surface.normal, uvec2(rng, diffuseHash(rng)), 0u, 1u);
+	}
+	return radiance;
+}
+
+vec3 sampleBounce(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng) {
+	return sampleDiffusePath(pos, ng, surface, wi, rng, 1);
 }
 
 vec3 secondBounce(vec3 pos, vec3 ng, PtSurface surface, uint rng) {
 	vec3 wi = diffuseDirection(surface.normal, uvec2(rng, diffuseHash(rng)), 0u, 1u);
-	return sampleBounce(pos, ng, surface, wi, rng);
+	int steps = (pt.resolution.w & FRAME_THIRD_BOUNCE) != 0u ? 2 : 1;
+	return sampleDiffusePath(pos, ng, surface, wi, rng, steps);
 }
 
 vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool trainCache, inout CacheEntry update, out uint endpoint) {
@@ -65,7 +86,7 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 			update.cellFace.w |= int(plane << 24u);
 		}
 		uint key = voxel ? 0u : diffuseHash(material);
-		uint mode = voxel ? (0x80000000u | (pt.resolution.w & (FRAME_SAMPLE_GI_LIGHTS | FRAME_SECOND_BOUNCE))) : 0u;
+		uint mode = voxel ? (0x80000000u | (pt.resolution.w & (FRAME_SAMPLE_GI_LIGHTS | FRAME_SECOND_BOUNCE | FRAME_THIRD_BOUNCE))) : 0u;
 		update.signature = uvec4(section(h.entry).packedUV, key ^ packSnorm4x8(vec4(surface.normal, 0)),
 			lightCell(pos).z, skySignature() ^ mode);
 		if (voxel) response = surface.albedo * (1.0 - surface.metallic) * (1.0 - surface.f0) * surface.ao;
@@ -115,7 +136,7 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 			bounce = secondBounce(pos, ng, surface, rng);
 			storeBounce(update, bounce);
 		}
-	} else if (extraBounce && broadDiffuse && (!worldCacheEnabled() || voxel)) {
+	} else if (extraBounce && broadDiffuse && (!worldCacheEnabled() || voxel || (pt.resolution.w & FRAME_THIRD_BOUNCE) != 0u)) {
 		bounce = secondBounce(pos, ng, surface, rng);
 	}
 	return result + bounce + entityLighting(surface, ng, pos, direction, broadDiffuse);
@@ -142,10 +163,10 @@ vec3 secondaryRadiance(vec3 origin, vec3 direction, uint rng, bool trainCache, o
 	float tCloud;
 	vec3 nCloud, colorCloud;
 	vec3 radiance;
-	if (traceClouds(origin, direction, limit, tCloud, nCloud, colorCloud)) {
+	if (traceBounceClouds(origin, direction, limit, tCloud, nCloud, colorCloud)) {
 		bool previous = pt_indirectSky;
 		pt_indirectSky = true;
-		radiance = pt_cloud(nCloud, colorCloud * pt.cloudB.rgb) * ptSkyLightScale;
+		radiance = cloudRadiance(nCloud, colorCloud) * ptSkyLightScale;
 		pt_indirectSky = previous;
 		limit = tCloud;
 		hitDistance = tCloud;

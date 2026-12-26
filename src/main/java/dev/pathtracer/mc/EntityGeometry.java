@@ -41,15 +41,16 @@ final class EntityGeometry implements AutoCloseable {
 
 		if (!enabled) {
 			for (DynamicBlas layer : layers) {
-				layer.build(cb, slot, 0);
+				layer.setQuadCount(slot, 0);
 			}
 
 			return;
 		}
 
-		uploadLayer(cb, slot, casters, capture.casters, capture, reconstruction ? motion : null, ax, ay, az);
-		uploadLayer(cb, slot, overlays, capture.nonCasters, capture, null, ax, ay, az);
-		uploadLayer(cb, slot, playerModel, capture.playerModel, capture, reconstruction ? playerMotion : null, ax, ay, az);
+		uploadLayer(slot, casters, capture.casters, capture, reconstruction ? motion : null, ax, ay, az);
+		uploadLayer(slot, overlays, capture.nonCasters, capture, null, ax, ay, az);
+		uploadLayer(slot, playerModel, capture.playerModel, capture, reconstruction ? playerMotion : null, ax, ay, az);
+		DynamicBlas.buildLayers(cb, slot, layers);
 	}
 
 	long buildTlas(VkCommandBuffer cb, int slot, int ax, int ay, int az) {
@@ -66,12 +67,12 @@ final class EntityGeometry implements AutoCloseable {
 		stats.addProperty("overlay_quads", overlays.quadCount);
 	}
 
-	private static void uploadLayer(VkCommandBuffer cb, int slot, DynamicBlas blas, EntityCapture.Quads q, EntityCapture capture,
+	private static void uploadLayer(int slot, DynamicBlas blas, EntityCapture.Quads q, EntityCapture capture,
 			EntityMotion motion, int ax, int ay, int az) {
 		int n = Math.min(q.count(), AccelManager.MAX_QUADS);
 
 		if (n == 0) {
-			blas.build(cb, slot, 0);
+			blas.setQuadCount(slot, 0);
 			return;
 		}
 
@@ -90,7 +91,7 @@ final class EntityGeometry implements AutoCloseable {
 		MemoryUtil.memIntBuffer(p, n * 2).put(q.info.elements(), 0, n * 2);
 		if (motion != null) motion.upload(capture, q, n, p + (long) n * 8);
 
-		blas.build(cb, slot, n);
+		blas.setQuadCount(slot, n);
 	}
 
 	@Override

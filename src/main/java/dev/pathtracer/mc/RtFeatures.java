@@ -40,6 +40,9 @@ public final class RtFeatures {
 			Set.of(new VulkanFeature(new VulkanPNextStruct(VkPhysicalDeviceOpacityMicromapFeaturesEXT.class), "micromap")),
 			device -> true);
 
+	public static final FeatureSet CLOUD_BC = new FeatureSet("LuxelWave: BC4 clouds", Set.of(),
+			Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "textureCompressionBC")), device -> true);
+
 	public static final FeatureSet REFLEX = new FeatureSet("LuxelWave: NVIDIA Reflex Low Latency",
 			Set.of("VK_NV_low_latency2", "VK_KHR_present_id"), Set.of(), device -> true);
 

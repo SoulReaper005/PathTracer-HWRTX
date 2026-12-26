@@ -94,8 +94,8 @@ def check_trace_layout():
         mismatch = sorted(expected.items() ^ actual.items())
         raise ValueError(f"TraceLayout.java and constants.glsl disagree: {mismatch}")
     passes = sorted(v for k, v in expected.items() if k.startswith("PASS_"))
-    if passes != list(range(len(passes))) or expected.get("PASS_RR_CACHE_MISSES") != len(passes) - 1:
-        raise ValueError("Trace passes must be contiguous and end with RR_CACHE_MISSES")
+    if passes != list(range(len(passes))) or expected.get("PASS_RENDER_CLOUDS") != len(passes) - 1:
+        raise ValueError("Trace passes must be contiguous and end with RENDER_CLOUDS")
     used = 63 << 6
     for name, value in expected.items():
         if name.startswith("FRAME_"):

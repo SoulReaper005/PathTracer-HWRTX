@@ -94,6 +94,13 @@ void writeRayReconstruction(ivec2 pixel, SurfacePixel surface) {
 		specDistance = 0.0;
 	}
 	float viewDepth = depth > 0.0 ? depth : 8192.0;
+	bool finiteDepth = depth > 0.0;
+#ifdef PT_CLOUD_MOTION
+	if (!finiteDepth && surface.guides.z > 1u) {
+		viewDepth = uintBitsToFloat(surface.guides.z);
+		finiteDepth = true;
+	}
+#endif
 	vec4 centerRay = pt.invViewProj * vec4(0.0, 0.0, 0.5, 1.0);
 	vec3 cameraForward = normalize(centerRay.xyz / centerRay.w);
 	vec2 motion = vec2(0);
@@ -101,7 +108,7 @@ void writeRayReconstruction(ivec2 pixel, SurfacePixel surface) {
 	if (validHistory && !reflectedView && depth > 0.0 && surface.diffuse.a == 0.0) {
 		motion = unpackHalf2x16(surface.guides.z);
 	} else if (validHistory) {
-		vec3 pos = direction * viewDepth + (depth > 0.0 ? pt.previousCamera.xyz : vec3(0));
+		vec3 pos = direction * viewDepth + (finiteDepth ? pt.previousCamera.xyz : vec3(0));
 		if (reflectedView) pos += mirrorGuides.motionOffset;
 		vec4 previous = pt.previousProjection * vec4(pos, 1.0);
 		if (previous.w > 0.0) {
@@ -109,7 +116,14 @@ void writeRayReconstruction(ivec2 pixel, SurfacePixel surface) {
 			motion = clamp(previousPixel - (vec2(pixel) + 0.5 + pt.jitter.xy), vec2(-16384), vec2(16384));
 		}
 	}
-	imageStore(rrColor, pixel, vec4(applyWaterVolume(radiance, surface.guides.w), 1.0));
+	vec4 fogLayer = imageLoad(rrBeforeFog, pixel);
+	vec4 transparency = imageLoad(rrAfterFog, pixel);
+	vec3 beforeFog = applyWaterVolume(radiance, surface.guides.w);
+	vec3 afterFog = beforeFog * (1.0 - fogLayer.a) + fogLayer.rgb;
+	vec3 composite = afterFog * (1.0 - transparency.a) + transparency.rgb;
+	imageStore(rrBeforeFog, pixel, vec4(beforeFog, 1.0));
+	imageStore(rrAfterFog, pixel, vec4(afterFog, 1.0));
+	imageStore(rrColor, pixel, (pt.resolution.w & FRAME_RR_LAYER) != 0u ? transparency : vec4(composite, 1.0));
 	imageStore(rrDiffuse, pixel, vec4(surface.diffuse.rgb, 1.0));
 	imageStore(rrSpecular, pixel, vec4(spec.rgb, 1.0));
 	imageStore(rrNormals, pixel, vec4(depth > 0.0 ? normal : -direction, depth > 0.0 ? spec.a : 1.0));

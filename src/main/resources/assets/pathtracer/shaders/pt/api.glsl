@@ -17,7 +17,7 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	uint64_t sectionsAddr;
 	uint64_t cellLightsAddr;
 	uint64_t gridCellsAddr;
-	uint64_t reservedGridAddr;
+	uint64_t cloudMapAddr;
 	vec4  cloudA;
 	vec4  cloudB;
 	mat4 previousProjection;
@@ -56,6 +56,9 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	vec4 endFlashUv;
 	vec4 endFlashSky;
 	vec4 jitter;
+	float cutoutFilterStart;
+	uint64_t cloudPixelsAddr;
+	vec2 cloudSize;
 } pt;
 
 #define PT_FLAG_EMISSIVE 1

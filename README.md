@@ -2,7 +2,7 @@
 
 Client-side Fabric mod for Minecraft Java Edition 26.3. The renderer uses Vulkan ray queries for primary visibility, shadows, diffuse global illumination and reflections.
 
-[Download LuxelWave 0.1.0-beta.8](https://github.com/andrey231/PathTracer/releases/tag/v0.1.0-beta.8) · [VOLT screenshots](https://github.com/andrey231/VOLT#screenshots)
+[Download LuxelWave 0.1.0-beta.9](https://github.com/andrey231/PathTracer/releases/tag/v0.1.0-beta.9) · [VOLT screenshots](https://github.com/andrey231/VOLT#screenshots)
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The mod includes a default shader pack. To install [VOLT](https://github.com/and
 | --- | --- |
 | F7 | Toggle tracing while retaining scene data |
 | F8 | Reload the active shader pack |
-| Video Settings | Configure HDR, NVIDIA Reflex, denoising, reflections, diffuse ray count and bounce count |
+| Video Settings | Configure HDR, NVIDIA Reflex, frame generation, denoising, reflections, diffuse ray count and bounce count |
 | Shader Settings | Edit the active pack's material, lighting and output parameters |
 
 Settings are stored in `config/pathtracer.json`. The `pack` field accepts `builtin` or a pack filename. The `shaderPackOptions` map stores overrides by pack ID.
@@ -55,22 +55,25 @@ python tools/release.py
 
 - **Geometry.** Worker threads tessellate 16 Г— 16 Г— 16 block sections. Each section has a compacted bottom-level acceleration structure (BLAS). Dynamic geometry includes entities, block entities, items, text and particles. The renderer rebuilds the top-level acceleration structure each frame. Reflections include captured mobs and the local player model in first-person view. When reflections are enabled, nearby living entities within 32 blocks can appear even outside the camera frustum. More distant mobs still depend on normal visibility checks.
 - **Water.** Nearby water shows the terrain below the surface. The transition to distant shading spans 36 to 96 blocks. Animated caustics modulate direct sunlight underwater.
+- **Diffuse GI.** Choose one, two (default) or three bounces. The extra bounce carries light deeper into shaded interiors. The diffuse ray budget applies only without Ray Reconstruction.
+- **Volumetric clouds.** VOLT 0.3 can switch between Minecraft clouds and a streamed library of 172 cloud shapes. Enable clouds in Video Settings first.
 - **Lighting.** A spatial grid indexes block emitters. The shader evaluates up to 64 candidates per pixel. Diffuse and specular paths use separate buffers. Water, glass and weather have dedicated shading paths.
 - **ReSTIR DI.** With either denoiser and diffuse GI or reflections enabled, static primary hits in cells containing more than eight block lights use two reservoirs per pixel. Each reservoir draws eight stratified candidates and combines them with reprojected samples from the previous pixel and a nearby pixel. Reuse requires compatible depth, geometric normal and ordered light list. Visibility is traced again for the selected lights. The two history buffers require 32 bytes per screen pixel. With denoising off or both indirect passes disabled, primary hits use exhaustive direct lighting. Direct lighting at secondary hits uses weighted light sampling.
 - **ReSTIR GI.** Enabled automatically with diffuse GI and either denoiser. The legacy restirGi configuration field is ignored. Both modes reconnect a neighboring path from the previous frame, correct its solid angle and test visibility. Sky paths retain their direction. The built-in denoiser also uses a reprojected temporal reservoir with a maximum path age of five frames and a stored sample count capped at two. Ray Reconstruction stores one fresh sample per diffuse sampling location. A visible neighbor contributes up to 25% of the indirect estimate. Its weight falls as the receiver displacement grows relative to the bounce distance or the solid-angle correction departs from unity. Dynamic receivers, glass crossings and glossy endpoints bypass history storage. This bounded approximation can introduce bias near occlusion boundaries and lag during lighting changes. Two 32-byte buffers per sampling location require 225 MiB at 2560 Г— 1440 with full-resolution Ray Reconstruction or 56.25 MiB with either half-resolution path.
 - **Materials.** LabPBR 1.3 normal and specular maps use the `_n` and `_s` suffixes. Resource reloads rebuild the corresponding atlases. Missing maps use neutral defaults.
-- **Reflections.** Smooth mirrors can reflect other mirrors, up to three specular bounces in total. Reflected surfaces sample lighting independently of the block GI cache. With diffuse GI and two bounces enabled, mirror reflections use paired directions to estimate indirect light. On smooth, highly reflective opaque surfaces, NVIDIA Ray Reconstruction uses depth and motion from the reflected scene.
+- **Reflections.** Smooth mirrors can reflect other mirrors, up to three specular bounces in total. Reflected surfaces sample lighting independently of the block GI cache. With diffuse GI and at least two bounces enabled, mirror reflections use paired directions to estimate indirect light. On smooth, highly reflective opaque surfaces, NVIDIA Ray Reconstruction uses depth and motion from the reflected scene.
 - **World GI cache with native NVIDIA RR.** Each eligible diffuse pixel traces its own ray. Static rough surfaces share lighting across diffuse hits. The base key identifies a block, face normal and plane offset. Direct lighting variance and sample count select a 2x2, 4x4 or 8x8 subdivision when needed. On high-contrast faces, a hit reuses lighting only from a matching subdivision with at least 12 samples and low variance. Otherwise the renderer evaluates the hit directly. Each hit retains its material response. Two 8 MiB hash tables and a 2 MiB staging buffer support up to 32,768 training samples per frame. Small shadows may soften and lighting changes may take several frames to converge.
 
 - **Half-res GI for NVIDIA RR.** This optional mode traces one diffuse path per 2Г—2 pixel group. The sampled pixel rotates each frame. Weighted secondary lighting examines up to eight candidates per hit. Depth and surface normals guide temporal accumulation and reconstruction at output resolution. Direct lighting and specular reflections retain their full resolution. Thin edges can flicker or lose indirect light when surrounding samples belong to different surfaces.
 - **Denoising.** Available modes are Off, Built-in and NVIDIA. On Windows x64, [Ray Reconstruction](tools/ngx/README.md) loads NGX components from the installed driver through the Java Foreign Function and Memory API. Initialization failure selects the built-in denoiser.
 - **DLSS.** With NVIDIA denoising and either diffuse GI or reflections enabled, select DLAA (native, default), Quality, Balanced or Performance in Video Settings. The installed driver handles both reconstruction and upscaling. No extra DLL or mod is needed.
+- **LuxelWave Frame Generation ×2 (experimental).** With NVIDIA Ray Reconstruction active, turn on Frame Generation in Video Settings. LuxelWave uses its own Vulkan shader to interpolate an extra frame using motion vectors and depth. The HUD stays at the game update rate. Generation pauses when history resets or no extra swapchain image is available. F3 shows total FPS, the generated contribution and the original render rate whenever Vulkan accepts generated frames. Interpolation can add latency and cause artifacts around moving objects. The option defaults to off.
 - **NVIDIA Reflex Low Latency.** In Video Settings, choose Off (default), On or On + Boost. Boost can increase GPU power consumption. Reflex uses the installed Vulkan driver without an extra DLL. The control is disabled when the driver lacks `VK_NV_low_latency2`. Frame Warp is not included.
 - **Output.** The default pack uses ACES 2.0 transforms for SDR and HDR. [The LUT generator](tools/bake_aces_lut.py) uses OpenColorIO 2.5.1 and NumPy. HDR uses a 1,000-nit transform and scRGB presentation. The renderer falls back to SDR if scRGB is unavailable.
 
 ## Pack API v1
 
-Compiled shaders are stored in `.cache/pathtracer/shaders` under the game directory. The cache keeps up to 16 entries. Changes to included GLSL or effective shader options select a new entry. Unreadable or damaged entries are recompiled. You can remove this directory while the game is closed.
+Compiled shaders are stored in `.cache/pathtracer/shaders` under the game directory. The renderer compiles 17 shader passes and then builds their Vulkan pipelines using up to eight workers per stage. The shader cache keeps up to 128 individual pass entries. Changes to included GLSL or effective shader options select a new entry. Unreadable or damaged entries are recompiled. You can remove this directory while the game is closed.
 
 DLSS handles temporal reconstruction at the selected scale. The renderer evaluates unobstructed Overworld sky at output resolution.
 

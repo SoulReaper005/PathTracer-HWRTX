@@ -142,7 +142,7 @@ public final class ShaderPacksScreen extends Screen {
 		}
 	}
 
-	private record PackReload(CompletableFuture<Void> done) implements ReloadInstance {
+	record PackReload(CompletableFuture<Void> done) implements ReloadInstance {
 		@Override
 		public float getActualProgress() {
 			return done.isDone() ? 1.0f : PathTracer.get().packSwitchProgress();

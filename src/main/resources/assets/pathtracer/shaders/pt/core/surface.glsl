@@ -6,6 +6,26 @@ vec2 grassOverlayUV(SectionEntry e, uvec2 info, ivec3 corners, vec2 bary) {
 		+ unpackUnorm2x16(overlays.uv[base + corners.z]) * bary.y;
 }
 
+vec3 cutoutPixelColor(vec2 uv, vec2 uvMin, vec2 uvMax, vec2 footprint, vec3 fallback) {
+	vec2 size = vec2(textureSize(pt_atlas_albedo, 0));
+	uvMin = (floor(uvMin * size + 0.01) + 0.5) / size;
+	uvMax = max(uvMin, (ceil(uvMax * size - 0.01) - 0.5) / size);
+	vec2 texel = uv * size;
+	vec2 base = floor(texel - 0.5);
+	vec2 blend = clamp((texel - base - 1.0) / clamp(footprint * size, vec2(0.001), vec2(1.0)) + 0.5, 0.0, 1.0);
+	vec4 sum = vec4(0);
+	for (int y = 0; y < 2; ++y) {
+		for (int x = 0; x < 2; ++x) {
+			vec2 w = mix(1.0 - blend, blend, vec2(x, y));
+			if (w.x * w.y == 0.0) continue;
+			vec2 tap = clamp((base + vec2(x, y) + 0.5) / size, uvMin, uvMax);
+			vec4 c = textureLod(pt_atlas_albedo, tap, 0.0);
+			sum += vec4(c.rgb, 1.0) * (c.a * w.x * w.y);
+		}
+	}
+	return sum.a > 0.0 ? sum.rgb / sum.a : fallback;
+}
+
 PtSurface readSurface(vec3 dir, Hit h, out vec3 ng, out uint materialKey, out bool dynamicSurface) {
 	SectionEntry e = section(h.entry);
 	uint q = quadIndex(e, h.geom, h.prim);
@@ -43,13 +63,12 @@ PtSurface readSurface(vec3 dir, Hit h, out vec3 ng, out uint materialKey, out bo
 		lod = max(0.0, lod + max(log2(scale), -0.6));
 	}
 	m.albedo = sampleAlbedo(tex, uv, lod);
-	if (tex == 0u) {
-		m.normalTex = textureLod(pt_atlas_normal, uv, 0.0);
-		m.specularTex = textureLod(pt_atlas_specular, uv, 0.0);
-	} else {
-		uint base = (tex - 1u) * 3u;
-		m.normalTex = textureLod(pt_textures[nonuniformEXT(base + 1u)], uv, 0.0);
-		m.specularTex = textureLod(pt_textures[nonuniformEXT(base + 2u)], uv, 0.0);
+	if (tracePass == PASS_TRACE_PRIMARY && tex == 0u && h.geom == 1 && e.packedUV != 0u && primaryPixelAngle > 0.0 && lod < 1.0) {
+		float area = max(length(cross(e1, e2)), 0.001);
+		vec2 density = vec2(length(d1.x * e2 - d2.x * e1), length(d1.y * e2 - d2.y * e1)) / area;
+		vec2 width = 1.65 * density * primaryPixelAngle * h.t * inversesqrt(max(abs(dot(ng, dir)), 0.18));
+		vec3 filtered = cutoutPixelColor(uv, min(t0, min(t1, t2)), max(t0, max(t1, t2)), width, m.albedo.rgb);
+		m.albedo.rgb = mix(filtered, m.albedo.rgb, lod);
 	}
 	m.tint = vec3((info.x >> 16) & 255u, (info.x >> 8) & 255u, info.x & 255u) / 255.0;
 	if (grassOverlay) {
@@ -57,13 +76,20 @@ PtSurface readSurface(vec3 dir, Hit h, out vec3 ng, out uint materialKey, out bo
 		vec4 overlay = sampleAlbedo(0u, overlayUV, lod);
 		m.albedo.rgb = mix(m.albedo.rgb, overlay.rgb * m.tint, overlay.a);
 		m.tint = vec3(1);
-		if (overlay.a > 0.5) {
-			m.normalTex = textureLod(pt_atlas_normal, overlayUV, 0.0);
-			m.specularTex = textureLod(pt_atlas_specular, overlayUV, 0.0);
-		}
+		if (overlay.a > 0.5) uv = overlayUV;
 	} else if (hasSkinLayers(info)) {
 		m.albedo = skinAlbedo(info, uv, m.albedo);
 		m.tint = vec3(1);
+	}
+	if (tex == 0u) {
+		m.normalTex = textureSize(pt_atlas_normal, 0).x == 1
+			? unpackUnorm4x8(0xffff8080u) : textureLod(pt_atlas_normal, uv, 0.0);
+		m.specularTex = textureSize(pt_atlas_specular, 0).x == 1
+			? unpackUnorm4x8(0xff000a00u) : textureLod(pt_atlas_specular, uv, 0.0);
+	} else {
+		uint base = (tex - 1u) * 3u;
+		m.normalTex = textureLod(pt_textures[nonuniformEXT(base + 1u)], uv, 0.0);
+		m.specularTex = textureLod(pt_textures[nonuniformEXT(base + 2u)], uv, 0.0);
 	}
 	if (tex != 0u && isCrystalBeam(info)) {
 		m.tint = vec3((h.prim & 1) == 0 ? h.bary.x + h.bary.y : h.bary.x);

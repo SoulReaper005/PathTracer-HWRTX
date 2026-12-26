@@ -1,5 +1,9 @@
 bool clearSkySample(SurfacePixel surface) {
+#if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
 	return surface.directDepth.a == 0.0 && surface.guides.z == 1u;
+#else
+	return surface.directDepth.a == 0.0 && surface.guides.z != 0u;
+#endif
 }
 
 bool clearSkyFootprint(ivec2 coord, ivec2 size) {
@@ -17,6 +21,16 @@ vec3 outputSky(vec2 uv, ivec2 size) {
 	vec3 dir = normalize(ray.xyz / ray.w);
 	vec3 color = pt_sky(dir);
 	float distanceToSky = 8192.0;
+#ifdef PT_VOLUME_CLOUDS
+#if !defined(PT_CLOUD_COMPOSITE) || !defined(PT_CLOUD_MOTION)
+	vec3 cloud;
+	float t;
+	if (pt_trace_volume(pt.camPos.xyz, dir, distanceToSky, t, cloud)) {
+		color = cloud;
+		distanceToSky = t;
+	}
+#endif
+#else
 	if (pt.cloudA.w > 0.0 && (pt.cloudA.z - pt.camPos.y) * dir.y >= -4.0) {
 		vec3 sum = vec3(0);
 		float nearest = distanceToSky;
@@ -26,13 +40,14 @@ vec3 outputSky(vec2 uv, ivec2 size) {
 			vec3 normal, cloud;
 			float t;
 			if (traceClouds(pt.camPos.xyz, normalize(subRay.xyz / subRay.w), 8192.0, t, normal, cloud)) {
-				sum += pt_cloud(normal, cloud * pt.cloudB.rgb);
+				sum += cloudRadiance(normal, cloud);
 				nearest = min(nearest, t);
 			} else sum += color;
 		}
 		color = sum * 0.25;
 		distanceToSky = nearest;
 	}
+#endif
 #if PT_VOLUMETRIC_FOG
 	if (pt.fogAddress != uint64_t(0)) {
 		vec4 fog = sampleFog(distanceToSky, uv * vec2(pt.resolution.xy));

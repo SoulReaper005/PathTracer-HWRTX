@@ -6,6 +6,7 @@ import dev.pathtracer.core.vk.VkCtx;
 import dev.pathtracer.core.vk.Vk;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.vulkan.VkCommandBuffer;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static org.lwjgl.vulkan.VK12.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+import static org.lwjgl.vulkan.VK13.*;
 
 public final class LightGrid implements AutoCloseable {
 	public static final int LIGHT_BYTES = 32;
@@ -23,6 +24,7 @@ public final class LightGrid implements AutoCloseable {
 	private static final long MIN_REBUILD_NANOS = 250_000_000L;
 	private static final long LOCAL_REBUILD_NANOS = 25_000_000L;
 	private static final int UPLOAD_BYTES_PER_FRAME = 2 << 20;
+	private static final int PATCH_BYTES = 256 << 10;
 	private static final int COPY_CHUNK_BYTES = 256 << 10;
 	private static final long UPLOAD_BUDGET_NANOS = 700_000L;
 
@@ -68,6 +70,10 @@ public final class LightGrid implements AutoCloseable {
 	private boolean dirty = true;
 	private boolean localDirty;
 	private int localRevision;
+	private int publishedRevision;
+	private int patchesSinceUpload;
+	private int patchX, patchY, patchZ, patchRadius;
+	private long patchOffset;
 	private int builtCamX = Integer.MIN_VALUE, builtCamY, builtCamZ, builtRadius, builtAnchorX, builtAnchorY, builtAnchorZ;
 
 	private final java.util.concurrent.atomic.AtomicReference<Grid> ready = new java.util.concurrent.atomic.AtomicReference<>();
@@ -96,13 +102,38 @@ public final class LightGrid implements AutoCloseable {
 			lightRevision++;
 
 			if (nearby && current != null) {
+				if (patchRadius == 0 && publishedRevision < localRevision) {
+					patchRadius = -1;
+				}
+
+				includePatch(lights.length == 0 ? old : lights);
 				localDirty = true;
 				localRevision = lightRevision;
 			}
 		}
 	}
 
+	private void includePatch(int[] lights) {
+		if (patchRadius < 0) return;
+
+		int x = lights[0] >> 4;
+		int y = lights[1] >> 4;
+		int z = lights[2] >> 4;
+		if (patchRadius == 0) {
+			patchX = x;
+			patchY = y;
+			patchZ = z;
+			patchRadius = 1;
+			return;
+		}
+
+		int distance = Math.max(Math.abs(x - patchX), Math.max(Math.abs(y - patchY), Math.abs(z - patchZ)));
+		patchRadius = distance > 1 ? -1 : Math.max(patchRadius, distance + 1);
+	}
+
 	public void clear() {
+		patchRadius = 0;
+		publishedRevision = 0;
 		worldEpoch++;
 		lightRevision++;
 		bySection.clear();
@@ -261,9 +292,67 @@ public final class LightGrid implements AutoCloseable {
 		return count;
 	}
 
-	public void upload(int ax, int ay, int az) {
+	private void patchNearby(VkCommandBuffer cb, int radius) {
+		if (patchesSinceUpload >= 16) return;
+
+		int reach = radius + 1;
+		List<int[]> sections = new ArrayList<>();
+		int entries = 0;
+		for (int[] section : bySection.values()) {
+			if (Math.abs((section[0] >> 4) - patchX) > reach || Math.abs((section[1] >> 4) - patchY) > reach
+					|| Math.abs((section[2] >> 4) - patchZ) > reach) continue;
+
+			entries += section.length / 5;
+			if (entries > 4096) return;
+			sections.add(section);
+		}
+
+		Grid patch = build(sections, patchX, patchZ, radius, patchY - radius, patchY + radius,
+				current.anchorX, current.anchorY, current.anchorZ, worldEpoch, localRevision);
+		try {
+			if (patchOffset + patch.lights.remaining() > gridBuffer.size) return;
+
+			int x = patch.originX - current.originX;
+			int y = patch.originY - current.originY;
+			int z = patch.originZ - current.originZ;
+			int left = Math.max(0, -x);
+			int right = Math.min(patch.dimX, current.dimX - x);
+			if (left >= right) return;
+
+			int base = (int) (patchOffset / CELL_LIGHT_BYTES);
+			for (int i = 0; i < patch.cells.capacity(); i += 16) {
+				patch.cells.putInt(i, patch.cells.getInt(i) + base);
+			}
+
+			Vk.barrier(cb, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT,
+					VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+			vkCmdUpdateBuffer(cb, gridBuffer.handle, patchOffset, patch.lights);
+			patchOffset += patch.lights.remaining();
+
+			for (int dz = Math.max(0, -z); dz < Math.min(patch.dimZ, current.dimZ - z); dz++) {
+				for (int dy = Math.max(0, -y); dy < Math.min(patch.dimY, current.dimY - y); dy++) {
+					int source = (dz * patch.dimY + dy) * patch.dimX + left;
+					int target = ((z + dz) * current.dimY + y + dy) * current.dimX + x + left;
+					ByteBuffer row = patch.cells.slice(source * 16, (right - left) * 16);
+					vkCmdUpdateBuffer(cb, gridBuffer.handle, cellsOffset + target * 16L, row);
+				}
+			}
+
+			Vk.barrier(cb, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+					VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+			publishedRevision = localRevision;
+			patchesSinceUpload++;
+		} finally {
+			patch.free();
+		}
+	}
+
+	public void upload(VkCommandBuffer cb, int ax, int ay, int az) {
 		if (current != null && !matches(current, ax, ay, az)) current = null;
-		if (uploading != null && !matches(uploading, ax, ay, az)) cancelUpload();
+		if (uploading != null && (!matches(uploading, ax, ay, az) || uploading.lightRevision < publishedRevision)) {
+			cancelUpload();
+		}
+
 		Grid pending = ready.get();
 		if (uploading != null && pending != null && matches(pending, ax, ay, az)
 				&& uploading.lightRevision < localRevision && pending.lightRevision >= localRevision) {
@@ -273,7 +362,7 @@ public final class LightGrid implements AutoCloseable {
 		if (uploading == null && ready.get() != null && (spareBuffer == null || ring.completed() >= spareLastFrame)) {
 			Grid g = ready.getAndSet(null);
 			if (g != null) {
-				if (matches(g, ax, ay, az)) {
+				if (matches(g, ax, ay, az) && g.lightRevision >= publishedRevision) {
 					uploading = g;
 					uploadPart = uploadOffset = 0;
 					uploadCells = Vk.alignUp(g.lights.remaining(), 16);
@@ -285,10 +374,11 @@ public final class LightGrid implements AutoCloseable {
 
 		if (uploading != null) {
 			long started = System.nanoTime();
-			long bytes = uploadCells + uploading.cells.remaining();
+			long bytes = uploadCells + uploading.cells.remaining() + PATCH_BYTES;
 			if (spareBuffer == null || spareBuffer.size < bytes) {
 				long capacity = spareBuffer == null ? bytes : Math.max(bytes, spareBuffer.size + (spareBuffer.size >> 1));
-				Buf grown = Buf.dynamic(ctx, Vk.alignUp(capacity, 1L << 20), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+				Buf grown = Buf.dynamic(ctx, Vk.alignUp(capacity, 1L << 20),
+						VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 				if (spareBuffer != null) spareBuffer.close();
 				spareBuffer = grown;
 			}
@@ -317,9 +407,17 @@ public final class LightGrid implements AutoCloseable {
 				spareLastFrame = ring.frameValue() - 1;
 				cellsOffset = uploadCells;
 				current = uploading;
+				patchOffset = cellsOffset + current.cells.capacity();
+				publishedRevision = current.lightRevision;
+				patchesSinceUpload = 0;
 				cancelUpload();
 			}
 		}
+		if (current != null && patchRadius > 0 && current.lightRevision < localRevision) {
+			patchNearby(cb, patchRadius);
+		}
+
+		patchRadius = 0;
 		if (gridBuffer == null) {
 			gridBuffer = Buf.dynamic(ctx, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 			MemoryUtil.memPutLong(gridBuffer.mapped, 0);
@@ -338,7 +436,7 @@ public final class LightGrid implements AutoCloseable {
 	public long lightsAddress(int slot) { return gridBuffer.address; }
 	public long cellsAddress(int slot) { return gridBuffer.address + cellsOffset; }
 
-	public int publishedLightRevision() { return current == null ? 0 : current.lightRevision; }
+	public int publishedLightRevision() { return current == null ? 0 : publishedRevision; }
 
 	public int originX(int slot) { return current == null ? 0 : current.originX; }
 	public int originY(int slot) { return current == null ? 0 : current.originY; }

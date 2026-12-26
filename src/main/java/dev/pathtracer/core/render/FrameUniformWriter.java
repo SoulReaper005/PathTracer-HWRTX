@@ -26,6 +26,7 @@ final class FrameUniformWriter {
 		u.waterFog(f.waterFogColor.x, f.waterFogColor.y, f.waterFogColor.z, f.waterFogEnd);
 		u.waterWaveAnchor(Math.floorMod(ax, 64), Math.floorMod(az, 64));
 		u.cameraAltitude((float) f.camY);
+		u.cutoutFilterStart(f.cutoutFilterStart());
 		u.fogLayout(FOG_TILE | (FOG_SLICES << 16));
 		u.endFlashUv(f.endFlashUv.x, f.endFlashUv.y, f.endFlashUv.z, f.endFlashUv.w);
 		u.endFlashSky(f.endFlash.x, f.endFlash.y, f.endFlash.z, f.endSkyTexture);
@@ -38,7 +39,6 @@ final class FrameUniformWriter {
 		u.gridDims(lights.dimX(slot), lights.dimY(slot), lights.dimZ(slot), lights.lightCount(slot));
 		u.cellLightsAddr(lights.lightsAddress(slot));
 		u.gridCellsAddr(lights.cellsAddress(slot));
-		u.reservedGridAddr(0L);
 	}
 
 	static void sampling(FrameUniforms u, FrameParams f, DlssMode mode, int index, boolean cache, boolean rr, boolean historyValid) {
@@ -48,12 +48,14 @@ final class FrameUniformWriter {
 		if (f.specularGi) flags |= FRAME_SPECULAR_GI;
 		if (f.diffuseGi) flags |= FRAME_DIFFUSE_GI;
 		if (f.giDenoise) flags |= FRAME_GI_DENOISE;
-		if (f.secondBounce) flags |= FRAME_SECOND_BOUNCE;
+		if (f.diffuseBounces >= 2) flags |= FRAME_SECOND_BOUNCE;
+		if (f.diffuseBounces >= 3) flags |= FRAME_THIRD_BOUNCE;
 		if (rr && cache) flags |= FRAME_RR_CACHE;
 		if ((f.rrProfileMask & 64) != 0) flags |= FRAME_ISOLATE_MISSES;
 		if (mode != DlssMode.DLAA) flags |= FRAME_UPSCALING;
 		if (historyValid) flags |= FRAME_HISTORY_VALID;
 		if (rr) flags |= FRAME_RR_MOTION;
+		if (rr && NgxRayReconstruction.SEPARATE_TRANSPARENCY) flags |= FRAME_RR_LAYER;
 
 		u.resolution(mode.inputSize(f.width), mode.inputSize(f.height), f.hdr ? 1 : 0, flags);
 		u.jitter(mode.jitter(index, 2), mode.jitter(index, 3), mode.jitter(index - 1, 2), mode.jitter(index - 1, 3));

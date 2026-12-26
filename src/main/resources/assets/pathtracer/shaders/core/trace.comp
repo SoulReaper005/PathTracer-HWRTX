@@ -19,6 +19,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 #include "pack/brdf"
 #include "pt/core/celestial.glsl"
 
+#define PT_SHAFT_INTEGRATED
 #include "pack/sky"
 #include "pack/lights"
 #include "pack/tonemap"
@@ -34,6 +35,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 #include "pt/core/frame.glsl"
 #include "pt/core/water.glsl"
 #include "pt/core/fog.glsl"
+#include "pt/core/cloud_screen.glsl"
 #include "pt/core/primary.glsl"
 #include "pt/core/sampling.glsl"
 #include "pt/core/cache.glsl"
@@ -50,6 +52,12 @@ void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
 	ivec2 size = ivec2(pt.resolution.xy);
 	ivec2 halfSize = (size + 1) / 2;
+	if (tracePass == PASS_RENDER_CLOUDS) {
+#if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
+		renderCloudPixel(pixel);
+#endif
+		return;
+	}
 	if (tracePass == PASS_TRAIN_RR_CACHE) {
 		trainRrCache(uint(pixel.x) + CACHE_UPDATE_WIDTH * uint(pixel.y), size);
 		return;

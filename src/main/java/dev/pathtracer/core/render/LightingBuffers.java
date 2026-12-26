@@ -21,6 +21,7 @@ final class LightingBuffers implements AutoCloseable {
 	private final FrameRing ring;
 	private final int historyUsage;
 	private Buf surfaces;
+	private Buf cloudPixels;
 	private final Buf[] directReservoirs = new Buf[2];
 	private final Buf[] indirectReservoirs = new Buf[2];
 	private final Buf[] fogVolumes = new Buf[FrameRing.SLOTS];
@@ -64,7 +65,7 @@ final class LightingBuffers implements AutoCloseable {
 	}
 
 	long giBufferBytes() {
-		return size(fogVolumes) + size(directReservoirs) + size(indirectReservoirs) + size(surfaces)
+		return size(cloudPixels) + size(fogVolumes) + size(directReservoirs) + size(indirectReservoirs) + size(surfaces)
 				+ size(history) + size(specularHistory) + size(filteredDiffuse) + size(filteredSpecular);
 	}
 
@@ -80,6 +81,10 @@ final class LightingBuffers implements AutoCloseable {
 		}
 
 		return bytes;
+	}
+
+	void prepareClouds(int width, int height) {
+		cloudPixels = resize(cloudPixels, (long) width * height * 12, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 	}
 
 	void prepareFog(int slot, int tilesX, int tilesY, boolean enabled) {
@@ -173,6 +178,7 @@ final class LightingBuffers implements AutoCloseable {
 		int current = frameIndex & 1;
 		int previous = current ^ 1;
 		u.fogAddress(address(fogVolumes[slot]));
+		u.cloudPixelsAddr(address(cloudPixels));
 		u.currentDiAddr(address(directReservoirs[current]));
 		u.previousDiAddr(address(directReservoirs[previous]));
 		u.currentPathAddr(address(indirectReservoirs[current]));
@@ -198,7 +204,7 @@ final class LightingBuffers implements AutoCloseable {
 		close(indirectReservoirs);
 		close(history);
 		close(specularHistory);
-		close(surfaces, filteredDiffuse, filteredSpecular, worldCache, cacheUpdates);
+		close(cloudPixels, surfaces, filteredDiffuse, filteredSpecular, worldCache, cacheUpdates);
 	}
 
 	private static void close(Buf... buffers) {

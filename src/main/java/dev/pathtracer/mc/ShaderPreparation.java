@@ -3,10 +3,8 @@ package dev.pathtracer.mc;
 import dev.pathtracer.core.render.TraceRenderer;
 import dev.pathtracer.mc.pack.PackCompiler;
 import dev.pathtracer.mc.pack.ShaderPack;
-import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -18,7 +16,7 @@ import java.util.concurrent.Executor;
 final class ShaderPreparation {
 	private ShaderPreparation() {}
 
-	record PreparedShader(ShaderPack pack, byte[] spirv, byte[] lut, byte[] hdrLut, String fallbackReason) {}
+	record PreparedShader(ShaderPack pack, byte[][] spirv, byte[] lut, byte[] hdrLut, String fallbackReason) {}
 
 	static ShaderPack read(Path dir, String id) throws IOException {
 		if (id.equals("builtin")) return ShaderPack.builtin();
@@ -65,18 +63,15 @@ final class ShaderPreparation {
 		return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve(".cache/pathtracer/shaders");
 	}
 
+	static PreparedShader compileOptions(ShaderPack pack, Map<String, String> options) {
+		return compile(pack, options, null, null, null);
+	}
+
 	private static PreparedShader compile(ShaderPack pack, Map<String, String> options, byte[] lut, byte[] hdrLut, String fallbackReason) {
 		long started = System.nanoTime();
-		ByteBuffer code = PackCompiler.compile(pack, options, shaderCache());
-
-		try {
-			byte[] spirv = new byte[code.remaining()];
-			code.get(spirv);
-			PathTracerClient.LOGGER.info("[pathtracer] prepared '{}' on the shader worker in {} ms",
-					pack.name, (System.nanoTime() - started) / 1_000_000);
-			return new PreparedShader(pack, spirv, lut, hdrLut, fallbackReason);
-		} finally {
-			MemoryUtil.memFree(code);
-		}
+		byte[][] spirv = PackCompiler.compile(pack, options, shaderCache());
+		PathTracerClient.LOGGER.info("[pathtracer] prepared '{}' on the shader workers in {} ms",
+				pack.name, (System.nanoTime() - started) / 1_000_000);
+		return new PreparedShader(pack, spirv, lut, hdrLut, fallbackReason);
 	}
 }

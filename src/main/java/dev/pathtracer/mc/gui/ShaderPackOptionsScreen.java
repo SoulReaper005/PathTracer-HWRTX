@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.CommonComponents;
@@ -120,6 +121,8 @@ final class ShaderPackOptionsScreen extends OptionsSubScreen {
 	}
 
 	private void apply(boolean close) {
+		if (minecraft.gui.overlay() != null) return;
+
 		Map<String, String> overrides = new LinkedHashMap<>();
 		for (ShaderPack.Option option : pack.options.values()) {
 			String value = option.normalize(draft.get(option.id()));
@@ -130,7 +133,17 @@ final class ShaderPackOptionsScreen extends OptionsSubScreen {
 			}
 			if (!value.equals(option.fallback())) overrides.put(option.id(), value);
 		}
-		String error = PathTracer.get().saveShaderPackOptions(pack, overrides);
+		var reload = new ShaderPacksScreen.PackReload(PathTracer.get().applyShaderPackOptions(pack, overrides));
+		if (reload.isDone() && !reload.done().isCompletedExceptionally()) {
+			finishApply(close, null);
+			return;
+		}
+
+		minecraft.gui.setOverlay(new LoadingOverlay(minecraft, reload,
+				failure -> finishApply(close, failure.map(Throwable::toString).orElse(null)), true));
+	}
+
+	private void finishApply(boolean close, String error) {
 		failed = error != null;
 		if (failed) {
 			status = Component.translatable("pathtracer.shaderpacks.compile_error", error.lines().findFirst().orElse(""));

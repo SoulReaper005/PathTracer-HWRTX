@@ -1,10 +1,10 @@
 package dev.pathtracer.tools;
 
 import dev.pathtracer.core.render.FrameUniforms;
-import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 
 final class FrameLayoutCheck {
@@ -50,6 +50,15 @@ final class FrameLayoutCheck {
 	}
 
 	private static String string(ByteBuffer spirv, int word) {
-		return MemoryUtil.memUTF8(MemoryUtil.memAddress(spirv) + (long) word * Integer.BYTES);
+		int start = word * Integer.BYTES;
+		int end = start;
+
+		while (end < spirv.limit() && spirv.get(end) != 0) {
+			end++;
+		}
+
+		if (end == spirv.limit()) throw new IllegalStateException("Unterminated SPIR-V name");
+
+		return StandardCharsets.UTF_8.decode(spirv.slice(start, end - start)).toString();
 	}
 }

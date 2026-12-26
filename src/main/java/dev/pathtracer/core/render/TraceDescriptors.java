@@ -17,7 +17,8 @@ import static org.lwjgl.vulkan.VK13.*;
 final class TraceDescriptors implements AutoCloseable {
 	private static final TraceBinding[] BINDINGS = TraceBinding.values();
 	private static final TraceBinding[] RR = {
-			RR_COLOR, RR_DIFFUSE, RR_SPECULAR, RR_NORMALS, RR_DEPTH, RR_MOTION, RR_SPECULAR_DISTANCE, RR_OUTPUT
+			RR_COLOR, RR_DIFFUSE, RR_SPECULAR, RR_NORMALS, RR_DEPTH, RR_MOTION, RR_SPECULAR_DISTANCE, RR_OUTPUT,
+			RR_BEFORE_FOG, RR_AFTER_FOG
 	};
 
 	private final VkCtx ctx;
@@ -129,7 +130,7 @@ final class TraceDescriptors implements AutoCloseable {
 	}
 
 	void update(int slot, long tlas, FrameParams frame, LongList textures, Img output, Img preciseOutput,
-			AcesLut aces, AcesLut hdr, NgxRayReconstruction rr) {
+			VolumeTexture aces, VolumeTexture hdr, VolumeTexture cloudShapes, NgxRayReconstruction rr) {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			long set = sets[slot];
 			var writes = VkWriteDescriptorSet.calloc(BINDINGS.length, stack);
@@ -156,6 +157,7 @@ final class TraceDescriptors implements AutoCloseable {
 			}
 
 			image(stack, writes, set, ACES_LUT, aces.view(), aces.sampler);
+			image(stack, writes, set, CLOUD_SHAPES, cloudShapes.view(), cloudShapes.sampler);
 			image(stack, writes, set, HDR_LUT, hdr.view(), hdr.sampler);
 			image(stack, writes, set, PRECISE_OUTPUT, preciseOutput.view, VK_NULL_HANDLE);
 

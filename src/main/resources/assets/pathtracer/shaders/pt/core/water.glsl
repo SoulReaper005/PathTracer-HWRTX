@@ -37,8 +37,9 @@ float waterInsideFresnel(float cosIncident) {
 vec3 submergedRadiance(vec3 origin, vec3 direction, uint mask, float angle, float entry, vec3 fog, out vec3 transmission) {
 	Hit h, glass;
 	transmission = vec3(0);
-	if (!traceSceneGeometry(origin, direction, mask, h, glass) || (hitInfo(h).y & MATERIAL_WATER) != 0u
-			|| h.t >= (entry > 0.0 ? 20.0 : pt.waterFog.w)) return fog;
+	float limit = entry > 0.0 ? 20.0 : min(pt.waterFog.w, 8192.0);
+	if (limit <= 0.0 || !traceSceneGeometry(origin, direction, mask, limit, h, glass)
+			|| h.t >= limit || (hitInfo(h).y & MATERIAL_WATER) != 0u) return fog;
 	vec3 normal;
 	uint material;
 	bool dynamicSurface;
@@ -97,7 +98,7 @@ vec3 aboveWaterRadiance(vec3 origin, vec3 direction, float angle) {
 	vec3 cloudNormal, cloudColor;
 	vec3 color;
 	if (traceClouds(origin, direction, depth, cloudDepth, cloudNormal, cloudColor)) {
-		color = pt_cloud(cloudNormal, cloudColor * pt.cloudB.rgb);
+		color = cloudRadiance(cloudNormal, cloudColor);
 		depth = cloudDepth;
 	} else if (found) {
 		primaryPixelAngle = angle;

@@ -4,11 +4,13 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ChunkSectionsToRenderMixin",
+		"DebugEntryFpsMixin",
 		"FrontendGpuDeviceAccessor",
 		"GameRendererMixin",
 		"HudMixin",
 		"LoadingOverlayMixin",
 		"LevelRendererMixin",
+		"MinecraftFpsMixin",
 		"MinecraftReflexMixin",
 		"OptionsScreenMixin",
 		"RenderTypeFeatureRendererMixin",

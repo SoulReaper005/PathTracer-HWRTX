@@ -1,4 +1,6 @@
 {
+  "pathtracer.frame_generation": "Frame Generation ×2",
+  "pathtracer.frame_generation.tooltip": "Experimental LuxelWave interpolation using NVIDIA Ray Reconstruction motion vectors. May increase latency and cause artifacts around moving objects.",
   "pathtracer.reflex.off": "Off",
   "pathtracer.reflex.on": "On",
   "pathtracer.reflex.boost": "On + Boost",
@@ -34,9 +36,9 @@
   "pathtracer.denoiser.builtin": "Built-in",
   "pathtracer.denoiser.nvidia": "NVIDIA",
   "pathtracer.diffuse_rays": "Diffuse Rays",
-  "pathtracer.diffuse_rays.tooltip": "Maximum rays per lighting sample. Bright surfaces use fewer rays.",
+  "pathtracer.diffuse_rays.tooltip": "Maximum directions per GI sample without Ray Reconstruction. Ray Reconstruction uses one new direction per sample.",
   "pathtracer.half_res_rr_gi": "Half-res GI for NVIDIA RR",
   "pathtracer.half_res_rr_gi.tooltip": "Trace one diffuse sample per 2×2 pixels. Improves performance but small lighting details may flicker.",
   "pathtracer.diffuse_bounces": "Diffuse Bounces",
-  "pathtracer.diffuse_bounces.tooltip": "The second bounce uses the world-space GI cache."
+  "pathtracer.diffuse_bounces.tooltip": "How many times light can bounce. A third bounce brightens deep indoor shadows and increases GPU work."
 }

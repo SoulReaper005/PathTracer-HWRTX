@@ -47,34 +47,61 @@ public final class DynamicBlas implements AutoCloseable {
 		return data[slot].mapped;
 	}
 
-	public void build(VkCommandBuffer cb, int slot, int quads) {
-		quads = Math.min(quads, maxQuads);
-		quadCount = quads;
-		if (quads == 0) return;
-		try (MemoryStack stack = MemoryStack.stackPush()) {
-			VkAccelerationStructureGeometryKHR.Buffer geo = VkAccelerationStructureGeometryKHR.calloc(1, stack).sType$Default()
-					.geometryType(VK_GEOMETRY_TYPE_TRIANGLES_KHR)
-					.flags(VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
-			geo.geometry().triangles().sType$Default()
-					.vertexFormat(VK_FORMAT_R32G32B32_SFLOAT)
-					.vertexStride(12)
-					.maxVertex(quads * 4 - 1)
-					.indexType(VK_INDEX_TYPE_UINT32);
-			geo.geometry().triangles().vertexData().deviceAddress(data[slot].address);
-			geo.geometry().triangles().indexData().deviceAddress(indexBuffer.address);
-			VkAccelerationStructureBuildGeometryInfoKHR.Buffer info = VkAccelerationStructureBuildGeometryInfoKHR.calloc(1, stack).sType$Default()
-					.type(VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR)
-					.flags(VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR)
-					.mode(VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR)
-					.dstAccelerationStructure(blas[slot])
-					.geometryCount(1)
-					.pGeometries(geo);
-			info.scratchData().deviceAddress(Vk.alignUp(scratch[slot].address, ctx.asScratchAlignment));
-			VkAccelerationStructureBuildRangeInfoKHR.Buffer range = VkAccelerationStructureBuildRangeInfoKHR.calloc(1, stack).primitiveCount(quads * 2);
-			vkCmdBuildAccelerationStructuresKHR(cb, info, stack.pointers(range));
-		}
+	public void setQuadCount(int slot, int quads) {
+		quadCount = Math.min(quads, maxQuads);
+		if (quadCount == 0) return;
+
 		dataAddress = data[slot].address;
 		address = blasAddress[slot];
+	}
+
+	public static void buildLayers(VkCommandBuffer cb, int slot, DynamicBlas[] layers) {
+		int count = 0;
+
+		for (DynamicBlas layer : layers) {
+			if (layer.quadCount > 0) count++;
+		}
+
+		if (count == 0) return;
+
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			var infos = VkAccelerationStructureBuildGeometryInfoKHR.calloc(count, stack);
+			var ranges = VkAccelerationStructureBuildRangeInfoKHR.calloc(count, stack);
+			var pointers = stack.mallocPointer(count);
+			int i = 0;
+
+			for (DynamicBlas layer : layers) {
+				if (layer.quadCount == 0) continue;
+
+				layer.describeBuild(stack, slot, infos.get(i));
+				ranges.get(i).primitiveCount(layer.quadCount * 2);
+				pointers.put(i, ranges.address(i));
+				i++;
+			}
+
+			vkCmdBuildAccelerationStructuresKHR(cb, infos, pointers);
+		}
+	}
+
+	private void describeBuild(MemoryStack stack, int slot, VkAccelerationStructureBuildGeometryInfoKHR info) {
+		var geo = VkAccelerationStructureGeometryKHR.calloc(1, stack).sType$Default()
+				.geometryType(VK_GEOMETRY_TYPE_TRIANGLES_KHR)
+				.flags(VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
+		geo.geometry().triangles().sType$Default()
+				.vertexFormat(VK_FORMAT_R32G32B32_SFLOAT)
+				.vertexStride(12)
+				.maxVertex(quadCount * 4 - 1)
+				.indexType(VK_INDEX_TYPE_UINT32);
+		geo.geometry().triangles().vertexData().deviceAddress(dataAddress);
+		geo.geometry().triangles().indexData().deviceAddress(indexBuffer.address);
+		info.sType$Default()
+				.type(VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR)
+				.flags(VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR)
+				.mode(VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR)
+				.dstAccelerationStructure(blas[slot])
+				.geometryCount(1)
+				.pGeometries(geo);
+		info.scratchData().deviceAddress(Vk.alignUp(scratch[slot].address, ctx.asScratchAlignment));
 	}
 
 	private void ensure(int slot, int quads) {

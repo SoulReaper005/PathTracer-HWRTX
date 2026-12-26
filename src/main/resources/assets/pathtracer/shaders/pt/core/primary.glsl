@@ -23,13 +23,39 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 	bool waterInterfaceHit = pt.underwater != 0u && hit && (hitInfo(h).y & MATERIAL_WATER) != 0u;
 	primaryPixelAngle = 0.0;
 	float tScene = hit ? h.t : 8192.0;
+	bool rrGuides = (pt.resolution.w & FRAME_RR_MOTION) != 0u;
+	bool splitLayers = rrGuides && pt.underwater == 0u;
+	vec4 fogLayer = vec4(0);
+	vec4 transparency = vec4(0);
 	float tCloud;
 	vec3 cloudN, cloudColor;
+#ifdef PT_CLOUD_COMPOSITE
+	float cloudThrough = 1.0;
+#ifdef PT_CLOUD_MOTION
+	float inverseCloudDepth;
+	bool hasCloud = !waterInterfaceHit && sampleCloudPixel(ivec2(gl_GlobalInvocationID.xy), orig, dir, tScene,
+			tCloud, cloudColor, cloudThrough, inverseCloudDepth);
+#else
+	bool hasCloud = !waterInterfaceHit && pt_cloud_volume(orig, dir, tScene, tCloud, cloudColor, cloudThrough);
+#endif
+#endif
 	if (waterInterfaceHit) {
 		result.directDepth.rgb = h.t < pt.waterFog.w ? waterInterface(orig, dir, h, angle) : waterScatterColor();
-	} else if (traceClouds(orig, dir, tScene, tCloud, cloudN, cloudColor)) {
-		result.directDepth.rgb = pt_cloud(cloudN, cloudColor * pt.cloudB.rgb);
+#ifdef PT_CLOUD_COMPOSITE
+	} else if (hasCloud && (!hit || cloudThrough == 0.0)) {
+		if (splitLayers && glass.t <= 0.0) {
+			result.directDepth.rgb = pt_sky(dir);
+			transparency = vec4(cloudColor, 1.0 - cloudThrough);
+		} else {
+			result.directDepth.rgb = cloudColor;
+			if (cloudThrough > 0.0) result.directDepth.rgb += cloudThrough * pt_sky(dir);
+		}
 		tScene = tCloud;
+#else
+	} else if (traceClouds(orig, dir, tScene, tCloud, cloudN, cloudColor)) {
+		result.directDepth.rgb = cloudRadiance(cloudN, cloudColor);
+		tScene = tCloud;
+#endif
 	} else if (hit) {
 		vec3 ng;
 		uint key;
@@ -115,12 +141,30 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 		}
 #endif
 		float opacity = clamp(air.a, 0.0, 1.0);
-		result.directDepth.rgb = result.directDepth.rgb * (1.0 - opacity) + air.rgb;
-		result.diffuse.rgb *= 1.0 - opacity;
-		result.reflection.y = (result.reflection.y & 0xFFFFFFu) | (uint(round(255.0 * opacity)) << 24);
+		if (splitLayers) {
+			fogLayer = vec4(air.rgb, opacity);
+			transparency.rgb = transparency.rgb * (1.0 - opacity) + air.rgb * transparency.a;
+		} else {
+			result.directDepth.rgb = result.directDepth.rgb * (1.0 - opacity) + air.rgb;
+			result.diffuse.rgb *= 1.0 - opacity;
+			result.reflection.y = (result.reflection.y & 0xFFFFFFu) | (uint(round(255.0 * opacity)) << 24);
+		}
 	}
 #endif
 
+#ifdef PT_CLOUD_COMPOSITE
+	if (hasCloud && hit && cloudThrough > 0.0) {
+		if (splitLayers) {
+			transparency = vec4(cloudColor, 1.0 - cloudThrough);
+		} else {
+			result.directDepth.rgb = cloudColor + cloudThrough * result.directDepth.rgb;
+			result.diffuse.rgb *= cloudThrough;
+			float uncovered = 1.0 - float(result.reflection.y >> 24) / 255.0;
+			result.reflection.y = (result.reflection.y & 0xFFFFFFu) | (uint(round(255.0 * (1.0 - cloudThrough * uncovered))) << 24);
+		}
+		tScene = tCloud;
+	}
+#endif
 	bool clearSky = result.directDepth.a == 0.0 && result.reflection.x == 0u && pt.underwater == 0u && pt.params.z == 0.0;
 	Hit oh;
 	float oa;
@@ -164,24 +208,42 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 		} else {
 			overlayColor = shadeHit(orig, dir, oh);
 		}
-		result.directDepth.rgb = mix(result.directDepth.rgb, overlayColor, alpha);
-		result.diffuse.rgb *= 1.0 - alpha;
-		if (alpha == 1.0) result.reflection = uvec4(0);
-		else {
-			float covered = float(result.reflection.y >> 24) / 255.0;
-			result.reflection.y = (result.reflection.y & 0xFFFFFFu)
-				| (uint(round(255.0 * (alpha + covered * (1.0 - alpha)))) << 24);
+		if (splitLayers) {
+			transparency = mix(transparency, vec4(overlayColor, 1.0), alpha);
+		} else {
+			result.directDepth.rgb = mix(result.directDepth.rgb, overlayColor, alpha);
+			result.diffuse.rgb *= 1.0 - alpha;
+			if (alpha == 1.0) result.reflection = uvec4(0);
+			else {
+				float covered = float(result.reflection.y >> 24) / 255.0;
+				result.reflection.y = (result.reflection.y & 0xFFFFFFu)
+					| (uint(round(255.0 * (alpha + covered * (1.0 - alpha)))) << 24);
+			}
 		}
 	}
 	if (pt.renderOptions.y != 0u) {
 		vec4 weather = traceWeather(orig, dir, tScene);
 		if (weather.a > 0.0) clearSky = false;
-		result.directDepth.rgb = mix(result.directDepth.rgb, weather.rgb, weather.a);
-		result.diffuse.rgb *= 1.0 - weather.a;
-		float overlay = float(result.reflection.y >> 24) / 255.0;
-		result.reflection.y = (result.reflection.y & 0xFFFFFFu)
-			| (uint(round(255.0 * (overlay + weather.a * (1.0 - overlay)))) << 24);
+		if (splitLayers) {
+			transparency = mix(transparency, vec4(weather.rgb, 1.0), weather.a);
+		} else {
+			result.directDepth.rgb = mix(result.directDepth.rgb, weather.rgb, weather.a);
+			result.diffuse.rgb *= 1.0 - weather.a;
+			float overlay = float(result.reflection.y >> 24) / 255.0;
+			result.reflection.y = (result.reflection.y & 0xFFFFFFu)
+				| (uint(round(255.0 * (overlay + weather.a * (1.0 - overlay)))) << 24);
+		}
 	}
-	if (clearSky) result.guides.z = 1u;
+	if (rrGuides) {
+		ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+		imageStore(rrBeforeFog, pixel, fogLayer);
+		imageStore(rrAfterFog, pixel, transparency);
+	}
+	if (clearSky) {
+		result.guides.z = 1u;
+#ifdef PT_CLOUD_MOTION
+		if (hasCloud && inverseCloudDepth > 0.0) result.guides.z = floatBitsToUint(min(8192.0, 1.0 / inverseCloudDepth));
+#endif
+	}
 	return result;
 }

@@ -35,6 +35,7 @@ final class FrameCapture {
 		double wrapX = clouds.width * 12.0, wrapZ = clouds.height * 12.0;
 		frame.cloudOffsetX = (float) floorMod(ax + offset * 0.030000001, wrapX);
 		frame.cloudOffsetZ = (float) floorMod(az + 3.96, wrapZ);
+		frame.cloudDrift = levelState.gameTime * 0.03 + levelState.worldPartialTicks * 0.03;
 		frame.cloudBottomY = levelState.cloudHeight;
 		int c = levelState.cloudColor;
 		frame.cloudColor.set(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f);
@@ -98,6 +99,7 @@ final class FrameCapture {
 		}
 
 		boolean end = level.dimension() == Level.END && pack != null && pack.options.containsKey("PT_END_FOG");
+		frame.volumetricClouds = overworldSky && "1".equals(config.effectiveOption(pack, "VOLUMETRIC_CLOUDS", "0"));
 		frame.volumetricFog = "1".equals(config.effectiveOption(pack, "PT_VOLUMETRIC_FOG", "0"))
 				&& (overworldSky || (nether && "1".equals(config.effectiveOption(pack, "PT_NETHER_FOG", "0")))
 				|| (end && "1".equals(config.effectiveOption(pack, "PT_END_FOG", "0"))));

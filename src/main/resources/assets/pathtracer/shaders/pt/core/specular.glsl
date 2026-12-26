@@ -47,14 +47,34 @@ mat3 mirrorTransform(vec3 n) {
 	return mat3(1.0) - 2.0 * outerProduct(n, n);
 }
 
-vec3 traceReflection(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel, uint rng, bool mirror,
-		float pathDepth, vec3 mirrorNormal, out float hitDistance) {
+const int MAX_REFLECTION_SEGMENTS = 3;
+
+struct GlassReflection {
+	vec3 origin;
+	vec3 direction;
+	vec3 weight;
+};
+
+vec3 glassFaceNormal(Hit hit, vec3 direction) {
+	SectionEntry e = section(hit.entry);
+	uint base = quadIndex(e, hit.geom, hit.prim) * 4u;
+	ivec3 corners = triCorners(hit.prim);
+	Positions vertices = Positions(e.addr);
+	vec3 p = vertices.p[base + corners.x];
+	vec3 n = normalize(cross(vertices.p[base + corners.y] - p, vertices.p[base + corners.z] - p));
+	return dot(n, direction) > 0.0 ? -n : n;
+}
+
+vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel, uint rng, bool mirror,
+		float pathDepth, vec3 mirrorNormal, out float hitDistance, inout int remaining, out GlassReflection pending) {
+	pending = GlassReflection(vec3(0), vec3(0), vec3(0));
 	bool virtualView = pathDepth > 0.0;
 	mat3 unfold = mirrorTransform(mirrorNormal);
 	vec3 radiance = vec3(0);
 	hitDistance = 8192.0;
 	pt_indirectSky = false;
-	for (int bounce = 0; bounce < 3; ++bounce) {
+	for (int bounce = 0; bounce < 3 && remaining > 0; ++bounce) {
+		--remaining;
 		Hit hit, glass;
 		bool found = traceSceneGeometry(origin, direction, MASK_REFLECTION, hit, glass);
 		float limit = found ? hit.t : 8192.0;
@@ -62,7 +82,20 @@ vec3 traceReflection(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel, uint
 		vec3 cloudNormal, cloudColor;
 		bool cloud = traceClouds(origin, direction, limit, tCloud, cloudNormal, cloudColor);
 		if (cloud) limit = tCloud;
-		if (glass.t > 0.0 && glass.t < limit) weight *= glassAlongRay(origin, direction, limit);
+		if (glass.t > 0.0 && glass.t < limit) {
+			if (remaining > 0 && maxc(weight) > 0.001 && maxc(pending.weight) == 0.0) {
+				vec3 n = glassFaceNormal(glass, direction);
+				vec3 reflected = weight * reflectionFresnel(vec3(0.04), -dot(direction, n));
+				if (maxc(reflected) > 0.001) {
+					--remaining;
+					pending.origin = origin + direction * glass.t + n * 0.002;
+					pending.direction = reflect(direction, n);
+					pending.weight = reflected;
+					weight -= reflected;
+				}
+			}
+			weight *= glassAlongRay(origin, direction, limit);
+		}
 		if (bounce == 0) hitDistance = found && !cloud && section(hit.entry).packedUV == 0u ? -limit : limit;
 		pathDepth += limit;
 		if (virtualView && (cloud || !found)) {
@@ -72,7 +105,7 @@ vec3 traceReflection(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel, uint
 			mirrorGuides.specular = vec4(0, 0, 0, 1);
 			mirrorGuides.motionOffset = cloud ? vec3(0) : -pt.previousCamera.xyz;
 		}
-		if (cloud) return radiance + weight * pt_cloud(cloudNormal, cloudColor * pt.cloudB.rgb);
+		if (cloud) return radiance + weight * cloudRadiance(cloudNormal, cloudColor);
 		if (!found) return radiance + weight * pt_sky(direction);
 
 		vec3 ng;
@@ -141,7 +174,23 @@ vec3 traceSpecular(uvec4 guide, vec4 specular, vec3 viewRay, ivec2 pixel, uint r
 	vec3 origin = pt.camPos.xyz + viewRay * uintBitsToFloat(guide.x) + ng * 0.002;
 	bool virtualView = mirror && (pt.resolution.w & FRAME_RR_MOTION) != 0u && (guide.z >> 24) == 0u
 		&& maxc(specular.rgb) > 0.5 && (guide.y >> 24) < 32u;
-	return traceReflection(origin, wi, weight, pixel, rng, mirror, virtualView ? uintBitsToFloat(guide.x) : 0.0, ns, hitDistance);
+	int remaining = MAX_REFLECTION_SEGMENTS;
+	vec3 radiance = vec3(0);
+	float pathDepth = virtualView ? uintBitsToFloat(guide.x) : 0.0;
+	while (remaining > 0) {
+		GlassReflection pending;
+		float distance;
+		bool first = remaining == MAX_REFLECTION_SEGMENTS;
+		radiance += traceReflectionBranch(origin, wi, weight, pixel, rng, mirror && first, pathDepth, ns, distance, remaining, pending);
+		if (first) hitDistance = distance;
+		if (maxc(pending.weight) <= 0.0) break;
+		++remaining;
+		origin = pending.origin;
+		wi = pending.direction;
+		weight = pending.weight;
+		pathDepth = 0.0;
+	}
+	return radiance;
 }
 
 bool compatibleSpecularHit(float a, float b) {

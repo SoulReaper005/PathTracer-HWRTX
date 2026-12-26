@@ -30,7 +30,7 @@ public final class AccelManager implements AutoCloseable {
 	public static final int MASK_TERRAIN = 0x01, MASK_CASTERS = 0x02, MASK_NON_CASTERS = 0x04, MASK_FIRST_PERSON_PLAYER = 0x08;
 	public static final int SECTION_ENTRY_BYTES = 24;
 
-	private static final int OMM_RANGE = Math.max(0, Integer.getInteger("luxelwave.ommRange", 32));
+	private static final Integer OMM_RANGE_OVERRIDE = Integer.getInteger("luxelwave.ommRange");
 	private static final double BLAS_BUDGET_MS = 2.0;
 	private static final int BLAS_MAX_PER_FRAME = 96;
 	private static final int COMPACTION_BACKLOG_LIMIT = 1024;
@@ -51,6 +51,7 @@ public final class AccelManager implements AutoCloseable {
 	private OpacityMaps opacity;
 	private CutoutAtlas pendingAtlas;
 	private int cameraX, cameraY, cameraZ;
+	private int opacityRange;
 
 	public boolean supportsOpacityMaps() {
 		return OpacityMaps.supported(ctx);
@@ -60,16 +61,34 @@ public final class AccelManager implements AutoCloseable {
 		pendingAtlas = atlas;
 	}
 
-	public void updateCamera(double x, double y, double z) {
-		if (opacity == null || OMM_RANGE == 0) return;
+	public int opacityRange() {
+		return opacityRange;
+	}
+
+	private int resolveOpacityRange(FrameParams frame) {
+		if (OMM_RANGE_OVERRIDE != null) return Math.max(0, OMM_RANGE_OVERRIDE);
+
+		float sectionAndCameraMargin = (float) Math.ceil(Math.sqrt(3) * (8 + 4));
+		float distance = frame.cutoutFilterStart() - sectionAndCameraMargin;
+		if (opacityRange > 0 && opacityRange <= distance && distance < opacityRange + 10) return opacityRange;
+
+		return Math.max(1, (int) (distance / 8.0f) * 8);
+	}
+
+	public void updateCamera(double x, double y, double z, FrameParams frame) {
+		if (opacity == null) return;
+
+		int range = resolveOpacityRange(frame);
+		if (range == 0) return;
+
 		int cx = (int) Math.floor(x / 8) * 8 + 4;
 		int cy = (int) Math.floor(y / 8) * 8 + 4;
 		int cz = (int) Math.floor(z / 8) * 8 + 4;
-		if (cameraX == cx && cameraY == cy && cameraZ == cz) return;
+		if (cameraX == cx && cameraY == cy && cameraZ == cz && opacityRange == range) return;
 
 		for (SectionGpu section : live) {
 			if (section.opacityCount == 0) continue;
-			if (section.nearCamera(cameraX, cameraY, cameraZ) != section.nearCamera(cx, cy, cz)) {
+			if (section.nearCamera(cameraX, cameraY, cameraZ, opacityRange) != section.nearCamera(cx, cy, cz, range)) {
 				markDirty(section.liveIndex);
 			}
 		}
@@ -77,6 +96,7 @@ public final class AccelManager implements AutoCloseable {
 		cameraX = cx;
 		cameraY = cy;
 		cameraZ = cz;
+		opacityRange = range;
 		version++;
 	}
 
@@ -129,11 +149,11 @@ public final class AccelManager implements AutoCloseable {
 			this.surfaceRevision = surfaceRevision;
 		}
 
-		boolean nearCamera(int x, int y, int z) {
+		boolean nearCamera(int x, int y, int z, int range) {
 			double dx = sx * 16 + 8 - x;
 			double dy = sy * 16 + 8 - y;
 			double dz = sz * 16 + 8 - z;
-			return OMM_RANGE == 0 || dx * dx + dy * dy + dz * dz <= (double) OMM_RANGE * OMM_RANGE;
+			return range == 0 || dx * dx + dy * dy + dz * dz <= (double) range * range;
 		}
 	}
 
@@ -647,7 +667,7 @@ public final class AccelManager implements AutoCloseable {
 		MemoryUtil.memPutInt(o + 48, (i & 0xFFFFFF) | (MASK_TERRAIN << 24));
 		int flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 
-		if (s.opacityCount > 0 && !s.nearCamera(cameraX, cameraY, cameraZ)) {
+		if (s.opacityCount > 0 && !s.nearCamera(cameraX, cameraY, cameraZ, opacityRange)) {
 			flags |= VK_GEOMETRY_INSTANCE_DISABLE_OPACITY_MICROMAPS_BIT_EXT;
 		}
 

@@ -11,7 +11,6 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.*;
 
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 
 import static dev.pathtracer.core.render.FrameUniformWriter.FOG_TILE;
@@ -41,11 +40,13 @@ public final class TraceRenderer implements AutoCloseable {
 	private final TraceDescriptors descriptors;
 	private final TracePipelines pipelines;
 	private final DynamicLights dynamicLights;
-	private final AcesLut acesLut, hdrLut;
+	private final VolumeTexture acesLut, hdrLut;
+	private final CloudAtlas cloudShapes;
 	private Img preciseOutput;
 	private Img output;
 	private boolean outputNeedsLayout;
 	private int frameIndex;
+	private int cloudWidth, cloudHeight;
 	private final LightingBuffers lighting;
 	private final FrameHistory cameraHistory = new FrameHistory();
 	private int cacheEpoch = 1;
@@ -58,6 +59,18 @@ public final class TraceRenderer implements AutoCloseable {
 
 	public boolean restirGiActive() {
 		return lighting.restirGiActive();
+	}
+
+	public int cloudWidth() {
+		return cloudWidth;
+	}
+
+	public int cloudHeight() {
+		return cloudHeight;
+	}
+
+	private static int cloudSize(int input) {
+		return Math.max(1, (input * 7 + 5) / 10);
 	}
 
 	public int renderWidth() {
@@ -90,20 +103,27 @@ public final class TraceRenderer implements AutoCloseable {
 	}
 
 	public static byte[] prepareLut(boolean hdr) {
-		return AcesLut.read(hdr);
+		return VolumeTexture.read(hdr);
 	}
 
-	public boolean needsLutUpload() { return acesLut.needsUpload() || hdrLut.needsUpload(); }
+	public boolean needsLutUpload() { return acesLut.needsUpload() || hdrLut.needsUpload() || cloudShapes.texture.needsUpload(); }
 
 	public void uploadLut(VkCommandBuffer cb) {
 		acesLut.upload(cb);
 		hdrLut.upload(cb);
+		cloudShapes.texture.upload(cb);
 	}
 
-	public record PresentationWorld(long sdrView, long preciseView, int width, int height) {}
+	private boolean resetPresentation;
+
+	public record PresentationWorld(long sdrView, long preciseView, int width, int height,
+			long depthView, long motionView, int frame, boolean reset) {}
 
 	public PresentationWorld presentationWorld() {
-		return preciseOutput == null || output == null ? null : new PresentationWorld(output.view, preciseOutput.view, output.width, output.height);
+		if (preciseOutput == null || output == null) return null;
+		boolean guides = rrActive && rr != null;
+		return new PresentationWorld(output.view, preciseOutput.view, output.width, output.height,
+				guides ? rr.textures[4].view : 0L, guides ? rr.textures[5].view : 0L, frameIndex, resetPresentation);
 	}
 
 	public TraceRenderer(VkCtx ctx, FrameRing ring, byte[] lut, byte[] hdrTable, Path cache) {
@@ -125,10 +145,17 @@ public final class TraceRenderer implements AutoCloseable {
 
 		try {
 			dynamicLights.prepare();
-			acesLut = new AcesLut(ctx, ring, lut);
+			acesLut = new VolumeTexture(ctx, ring, lut);
 
 			try {
-				hdrLut = new AcesLut(ctx, ring, hdrTable);
+				hdrLut = new VolumeTexture(ctx, ring, hdrTable);
+
+				try {
+					cloudShapes = new CloudAtlas(ctx, ring);
+				} catch (RuntimeException | Error failure) {
+					hdrLut.close();
+					throw failure;
+				}
 			} catch (RuntimeException | Error failure) {
 				acesLut.close();
 				throw failure;
@@ -149,12 +176,12 @@ public final class TraceRenderer implements AutoCloseable {
 		return pipelines.progress();
 	}
 
-	public void setShader(ByteBuffer spirv) {
+	public void setShader(byte[][] spirv) {
 		prepareShader(spirv);
 		publishShader();
 	}
 
-	public void prepareShader(ByteBuffer spirv) {
+	public void prepareShader(byte[][] spirv) {
 		pipelines.prepare(spirv);
 	}
 
@@ -202,6 +229,11 @@ public final class TraceRenderer implements AutoCloseable {
 			}
 		}
 		if (useRr != previousRr) resetHistory();
+		boolean clouds = f.volumetricClouds && f.cloudMode != 0 && f.dimension == 0;
+		cloudWidth = clouds ? cloudSize(renderWidth) : 0;
+		cloudHeight = clouds ? cloudSize(renderHeight) : 0;
+		lighting.prepareClouds(cloudWidth, cloudHeight);
+
 		int fogWidth = Math.ceilDiv(renderWidth, FOG_TILE);
 		int fogHeight = Math.ceilDiv(renderHeight, FOG_TILE);
 		lighting.prepareFog(slot, fogWidth, fogHeight, fog);
@@ -219,6 +251,8 @@ public final class TraceRenderer implements AutoCloseable {
 		FrameUniformWriter.scene(u, f, anchorX, anchorY, anchorZ, frameIndex);
 		FrameUniformWriter.grid(u, lights, slot, anchorX, anchorY, anchorZ, f.renderDistanceBlocks);
 		FrameUniformWriter.sampling(u, f, mode, frameIndex, cacheEnabled, useRr, cameraHistory.valid());
+		u.cloudSize(cloudWidth, cloudHeight);
+		u.cloudMapAddr(cloudShapes.prepare(cb, slot, f, anchorX, anchorZ));
 		u.sectionsAddr(sectionTable);
 		u.cacheAnchorEpoch(anchorX, anchorY, anchorZ, cacheEpoch);
 		bindStars(u);
@@ -229,7 +263,7 @@ public final class TraceRenderer implements AutoCloseable {
 			u.frameIndex(frameIndex);
 		}
 
-		descriptors.update(slot, tlas, f, textureViews, output, preciseOutput, acesLut, hdrLut, useRr ? rr : null);
+		descriptors.update(slot, tlas, f, textureViews, output, preciseOutput, acesLut, hdrLut, cloudShapes.texture, useRr ? rr : null);
 
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			descriptors.bind(cb, stack, slot);
@@ -240,7 +274,13 @@ public final class TraceRenderer implements AutoCloseable {
 				lightingBarrier(cb);
 			}
 
-			if (useRr) lightingBarrier(cb);
+			profiler.endPass(cb, slot, Pass.FOG);
+			if (clouds) {
+				lightingBarrier(cb);
+				pipelines.dispatch(cb, RENDER_CLOUDS, cloudWidth, cloudHeight);
+			}
+
+			if (useRr || clouds) lightingBarrier(cb);
 			pipelines.dispatch(cb, indirect ? TRACE_PRIMARY : DIRECT_ONLY, renderWidth, renderHeight);
 			profiler.endPass(cb, slot, Pass.PRIMARY);
 
@@ -306,7 +346,9 @@ public final class TraceRenderer implements AutoCloseable {
 		Vk.fullBarrier(cb);
 
 		try {
-			rr.record(cb, f, resetRr || cameraHistory.cameraCut(f), cameraHistory.deltaMs(f),
+			boolean reset = resetRr || cameraHistory.cameraCut(f);
+			resetPresentation = reset || !cameraHistory.valid();
+			rr.record(cb, f, reset, cameraHistory.deltaMs(f),
 					mode.jitter(frameIndex, 2), mode.jitter(frameIndex, 3));
 			rrActive = true;
 		} catch (Throwable failure) {
@@ -428,6 +470,7 @@ public final class TraceRenderer implements AutoCloseable {
 
 		dynamicLights.close();
 		acesLut.close();
+		cloudShapes.close();
 		hdrLut.close();
 		if (preciseOutput != null) preciseOutput.close();
 	}

@@ -43,7 +43,7 @@ public final class FrameParams {
 	public DlssMode dlss = DlssMode.DLAA;
 	public boolean halfResRrGi;
 	public int rrProfileMask;
-	public boolean secondBounce;
+	public int diffuseBounces;
 	public float starBrightness;
 	public float timeSeconds;
 	public int dimension;
@@ -55,14 +55,20 @@ public final class FrameParams {
 	public int width, height;
 	public int renderDistanceBlocks;
 	public boolean volumetricFog;
+	public boolean volumetricClouds;
 
 	public long albedoView, normalView, specularView;
 
 	public long cloudView;
 	public long causticsView;
 	public float cloudOffsetX, cloudOffsetZ;
-	public double cloudBottomY;
+	public double cloudBottomY, cloudDrift;
 	public int cloudMode;
 	public float cloudRange;
 	public final Vector3f cloudColor = new Vector3f(1);
+
+	float cutoutFilterStart() {
+		int renderHeight = rayReconstruction ? dlss.inputSize(height) : height;
+		return Math.clamp(renderHeight * Math.abs(viewToClip.m11()) / 32.0f, 24.0f, 256.0f);
+	}
 }

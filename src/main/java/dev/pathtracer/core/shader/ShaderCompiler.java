@@ -31,6 +31,10 @@ public final class ShaderCompiler {
 	public static ByteBuffer compileCompute(String source, String name, Function<String, String> includes,
 			Map<String, String> defines, Path cache) {
 		String expanded = expand(source, name, includes);
+		return compileExpanded(expanded, name, defines, cache);
+	}
+
+	public static ByteBuffer compileExpanded(String expanded, String name, Map<String, String> defines, Path cache) {
 		if (cache == null) return compile(expanded, name, defines);
 
 		return ShaderCache.load(cache, expanded, name, defines, () -> compile(expanded, name, defines));

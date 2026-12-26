@@ -21,11 +21,15 @@ import static org.lwjgl.vulkan.VK13.*;
 
 public final class NgxRayReconstruction implements AutoCloseable {
 	private static final int SUCCESS = 1;
+	private static final int OUTPUT = 7;
+	private static final int BEFORE_FOG = 8;
+	private static final int AFTER_FOG = 9;
+	static final boolean SEPARATE_TRANSPARENCY = Boolean.getBoolean("luxelwave.rrLayer");
 	private static final int[] FORMATS = {
 			VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT,
 			VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT,
 			VK_FORMAT_R32_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R32_SFLOAT,
-			VK_FORMAT_R16G16B16A16_SFLOAT
+			VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT
 	};
 
 	private static final long RES_VIEW = 0, RES_IMAGE = 8, RES_ASPECT = 16, RES_MIP_LEVEL = 20,
@@ -45,14 +49,14 @@ public final class NgxRayReconstruction implements AutoCloseable {
 			"GBuffer.Emissive", "MotionVectors3D", "IsParticleMask", "AnimatedTextureMask", "DepthHighRes",
 			"Position.ViewSpace", "RayTracingHitDistance",
 			"DLSSD.Alpha", "DLSSD.OutputAlpha", "DLSSD.ReflectedAlbedo", "DLSSD.ColorBeforeParticles",
-			"DLSSD.ColorAfterParticles", "DLSSD.ColorBeforeTransparency", "DLSSD.ColorAfterTransparency",
-			"DLSSD.ColorBeforeFog", "DLSSD.ColorAfterFog", "DLSSD.ScreenSpaceSubsurfaceScatteringGuide",
+			"DLSSD.ColorAfterParticles",
+			"DLSSD.ScreenSpaceSubsurfaceScatteringGuide",
 			"DLSSD.ColorBeforeScreenSpaceSubsurfaceScattering", "DLSSD.ColorAfterScreenSpaceSubsurfaceScattering",
 			"DLSSD.ScreenSpaceRefractionGuide", "DLSSD.ColorBeforeScreenSpaceRefraction",
 			"DLSSD.ColorAfterScreenSpaceRefraction", "DLSSD.DepthOfFieldGuide", "DLSSD.ColorBeforeDepthOfField",
 			"DLSSD.ColorAfterDepthOfField", "DLSSD.DiffuseHitDistance", "DLSSD.DiffuseRayDirection",
 			"DLSSD.SpecularRayDirection", "DLSSD.DiffuseRayDirectionHitDistance",
-			"DLSSD.SpecularRayDirectionHitDistance", "DLSSD.ResponsivityMask", "DLSS.TransparencyLayer",
+			"DLSSD.SpecularRayDirectionHitDistance", "DLSSD.ResponsivityMask",
 			"DLSS.TransparencyLayerOpacity", "DLSS.TransparencyLayerMvecs", "DLSS.DisocclusionMask"
 	};
 
@@ -207,7 +211,7 @@ public final class NgxRayReconstruction implements AutoCloseable {
 		releaseImages();
 		create(w, h, outW, outH, mode, cb.address());
 		for (int i = 0; i < textures.length; i++) {
-			boolean output = i == FORMATS.length - 1;
+			boolean output = i == OUTPUT;
 			Img image = textures[i] = new Img(ctx, output ? outW : w, output ? outH : h, FORMATS[i],
 					VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
 			image.toGeneral(cb);
@@ -225,6 +229,8 @@ public final class NgxRayReconstruction implements AutoCloseable {
 			resource.set(JAVA_INT, RES_TYPE, 0);
 			resource.set(ValueLayout.JAVA_BOOLEAN, RES_READ_WRITE, output);
 		}
+		String modeName = SEPARATE_TRANSPARENCY ? "RGBA transparency layer" : "transparency guides";
+		System.getLogger("pathtracer").log(System.Logger.Level.INFO, "NGX RR fog guides and " + modeName + " at " + w + "x" + h);
 		width = w;
 		height = h;
 		outputWidth = outW;
@@ -256,7 +262,7 @@ public final class NgxRayReconstruction implements AutoCloseable {
 		frame.viewToClip.getToAddress(viewToClip.address());
 		ngx.setVoid(parameters, name("WorldToViewMatrix"), worldToView);
 		ngx.setVoid(parameters, name("ViewToClipMatrix"), viewToClip);
-		ngx.setVoid(parameters, name("Color"), resourcePointer(0));
+		ngx.setVoid(parameters, name("Color"), resourcePointer(SEPARATE_TRANSPARENCY ? AFTER_FOG : 0));
 		ngx.setVoid(parameters, name("DLSS.Input.DiffuseAlbedo"), resourcePointer(1));
 		ngx.setVoid(parameters, name("DLSS.Input.SpecularAlbedo"), resourcePointer(2));
 		ngx.setVoid(parameters, name("GBuffer.Normals"), resourcePointer(3));
@@ -264,7 +270,13 @@ public final class NgxRayReconstruction implements AutoCloseable {
 		ngx.setVoid(parameters, name("Depth"), resourcePointer(4));
 		ngx.setVoid(parameters, name("MotionVectors"), resourcePointer(5));
 		ngx.setVoid(parameters, name("DLSSD.SpecularHitDistance"), resourcePointer(6));
-		ngx.setVoid(parameters, name("Output"), resourcePointer(7));
+		ngx.setVoid(parameters, name("Output"), resourcePointer(OUTPUT));
+		ngx.setVoid(parameters, name("DLSSD.ColorBeforeFog"), resourcePointer(BEFORE_FOG));
+		ngx.setVoid(parameters, name("DLSSD.ColorAfterFog"), resourcePointer(AFTER_FOG));
+		ngx.setVoid(parameters, name("DLSSD.ColorBeforeTransparency"), SEPARATE_TRANSPARENCY ? MemorySegment.NULL : resourcePointer(AFTER_FOG));
+		ngx.setVoid(parameters, name("DLSSD.ColorAfterTransparency"), SEPARATE_TRANSPARENCY ? MemorySegment.NULL : resourcePointer(0));
+		ngx.setVoid(parameters, name("DLSS.TransparencyLayer"), SEPARATE_TRANSPARENCY ? resourcePointer(0) : MemorySegment.NULL);
+
 		for (String unused : UNUSED_RESOURCES) ngx.setVoid(parameters, name(unused), MemorySegment.NULL);
 		for (String zero : ZERO_DIMENSIONS) ngx.setUi(parameters, name(zero), 0);
 		ngx.setF(parameters, name("Jitter.Offset.X"), -sampleOffsetX);
