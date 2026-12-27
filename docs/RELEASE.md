@@ -1,4 +1,4 @@
-# LuxelWave · 0.1.0-beta.10 | VOLT · 0.3.3
+# LuxelWave · 0.1.0-beta.10 | VOLT · 0.3.1
 
 ## Установка
 
@@ -6,11 +6,11 @@
 
 1. Создайте профиль Fabric для 26.4.1 и установите Fabric API для этой версии. Закройте игру. Удалите из папки mods предыдущую версию LuxelWave или Path Tracer, если она есть.
 2. Скопируйте LuxelWave-0.1.0-beta.10.jar в mods игрового профиля. На сервер мод устанавливать не нужно.
-3. По желанию положите VOLT-0.3.3.zip в shaderpacks/ того же профиля. При обновлении перенесите ZIP из старой подпапки pathtracer в shaderpacks/. Оставьте ZIP упакованным. Папка resourcepacks предназначена для обычных текстур, включая LabPBR.
+3. По желанию положите VOLT-0.3.1.zip в shaderpacks/ того же профиля. При обновлении перенесите ZIP из старой подпапки pathtracer в shaderpacks/. Оставьте ZIP упакованным. Папка resourcepacks предназначена для обычных текстур, включая LabPBR.
 4. Запустите игру с графическим бэкендом Vulkan. При необходимости добавьте --graphicsBackend vulkan в аргументы игры. Дождитесь компиляции шейдеров на экране загрузки.
 5. По умолчанию используется встроенный шейдер. Для VOLT откройте «Настройки → Шейдерпаки», выберите VOLT и нажмите «Готово».
 
-Выберите от одного до трёх отскоков GI в настройках графики. Для объёмных облаков включите облака в игре и параметр Volumetric clouds в настройках VOLT 0.3.3.
+Выберите от одного до трёх отскоков GI в настройках графики. Для объёмных облаков включите облака в игре и параметр Volumetric clouds в настройках VOLT 0.3.1.
 
 F7 переключает трассировку, F8 перезагружает шейдер. Если частота кадров низкая, уменьшите дальность прорисовки и число отскоков GI. При проблемах с NVIDIA Ray Reconstruction выберите встроенный денойзер. HDR требует совместимого дисплея и включённого HDR в Windows. Для сброса настроек закройте игру и переименуйте config/pathtracer.json. К отчёту об ошибке приложите модель GPU, версию драйвера, список модов и относящиеся к сбою строки logs/latest.log без личных данных.
 
@@ -19,11 +19,11 @@ F7 переключает трассировку, F8 перезагружает 
 Client only. Use Minecraft Java Edition 26.4.1 with Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. Tested on Windows x64 and a GeForce RTX 5090. Requires an NVIDIA RTX GPU with Vulkan ray queries. Iris disables tracing. Other rendering mods are untested.
 
 1. Close the game. Remove any older Path Tracer or LuxelWave JAR. Install Fabric API and one copy of LuxelWave-0.1.0-beta.10.jar in the profile's mods folder.
-2. Optionally copy VOLT-0.3.3.zip into shaderpacks/ without extracting it. When upgrading, move the ZIP from the old pathtracer subfolder into shaderpacks/. LabPBR textures go in resourcepacks separately.
+2. Optionally copy VOLT-0.3.1.zip into shaderpacks/ without extracting it. When upgrading, move the ZIP from the old pathtracer subfolder into shaderpacks/. LabPBR textures go in resourcepacks separately.
 3. Use Vulkan. If necessary add --graphicsBackend vulkan to the game arguments. Allow shader compilation to finish at startup.
 4. The built-in pack is selected initially. Choose Options → Shader Packs → VOLT → Done to switch.
 
-Choose one to three GI bounces in Video Settings. To use volumetric clouds, enable clouds in the game and turn on Volumetric clouds in VOLT 0.3.3.
+Choose one to three GI bounces in Video Settings. To use volumetric clouds, enable clouds in the game and turn on Volumetric clouds in VOLT 0.3.1.
 
 F7 toggles tracing. F8 reloads the pack. Reduce render distance and GI bounces to improve performance. Switch to the built-in denoiser if NVIDIA Ray Reconstruction fails. HDR requires a compatible display and Windows HDR. To reset settings, close the game and rename config/pathtracer.json.
 
