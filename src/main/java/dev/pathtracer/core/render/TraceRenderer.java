@@ -106,6 +106,10 @@ public final class TraceRenderer implements AutoCloseable {
 		return VolumeTexture.read(hdr);
 	}
 
+	public void reloadCloudShapes() {
+		cloudShapes.reload();
+	}
+
 	public boolean needsLutUpload() { return acesLut.needsUpload() || hdrLut.needsUpload() || cloudShapes.texture.needsUpload(); }
 
 	public void uploadLut(VkCommandBuffer cb) {
@@ -283,6 +287,11 @@ public final class TraceRenderer implements AutoCloseable {
 			if (useRr || clouds) lightingBarrier(cb);
 			pipelines.dispatch(cb, indirect ? TRACE_PRIMARY : DIRECT_ONLY, renderWidth, renderHeight);
 			profiler.endPass(cb, slot, Pass.PRIMARY);
+
+			if (clouds && specularGi) {
+				lightingBarrier(cb);
+				pipelines.dispatch(cb, REFLECT_CLOUDS, Math.ceilDiv(renderWidth, 2), Math.ceilDiv(renderHeight, 2));
+			}
 
 			if (useRr) {
 				if (!recordReconstruction(cb, stack, slot, f, mode, resetRr, cacheEnabled, halfResRr)) {

@@ -24,6 +24,7 @@ loom {
 			}
 			// Vulkan validation layers from the Vulkan SDK: -Ppathtracer.validation=true
 			// GC diagnostics: -Ppathtracer.gclog=true writes run/gc.log; -Ppathtracer.zgc=true switches to generational ZGC
+			vmArg "-Dpathtracer.cloudShapes=${project.file('src/main/resources/assets/pathtracer/luts/clouds').absolutePath}"
 			if (project.findProperty('pathtracer.gclog') == 'true') vmArg '-Xlog:gc:file=gc.log:time,uptime'
 			if (project.findProperty('pathtracer.zgc') == 'true') vmArg '-XX:+UseZGC'
 			// GPU-assisted validation (out-of-bounds buffer device address accesses etc.); implies validation
@@ -44,7 +45,7 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself (Я1).
+	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
 }
 
 tasks.withType(Jar).configureEach {

@@ -60,7 +60,7 @@ final class FrameCapture {
 		frame.sampleGiLights = config.sampleGiLights;
 		frame.width = target.width;
 		frame.height = target.height;
-		if (blockAtlas == null || !(blockAtlas.getTextureView() instanceof VulkanGpuTextureView atlasView)) return false;
+		if (blockAtlas == null || !(blockAtlas.getTexture().textureView() instanceof VulkanGpuTextureView atlasView)) return false;
 
 		frame.albedoView = atlasView.vkImageView();
 

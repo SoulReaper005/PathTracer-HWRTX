@@ -13,6 +13,7 @@ import org.lwjgl.vulkan.VkSamplerCreateInfo;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.util.zip.GZIPInputStream;
 
 import static org.lwjgl.vulkan.VK13.*;
@@ -30,10 +31,11 @@ final class VolumeTexture implements AutoCloseable {
 	private Buf staging;
 
 	VolumeTexture(VkCtx ctx, FrameRing ring, byte[] data) {
-		this(ctx, ring, data, SIZE, SIZE, SIZE, VK_FORMAT_R16G16B16A16_SFLOAT);
+		this(ctx, ring, data.length, SIZE, SIZE, SIZE, VK_FORMAT_R16G16B16A16_SFLOAT);
+		stagingBuffer(data.length).put(data);
 	}
 
-	VolumeTexture(VkCtx ctx, FrameRing ring, byte[] data, int width, int height, int depth, int format) {
+	VolumeTexture(VkCtx ctx, FrameRing ring, int bytes, int width, int height, int depth, int format) {
 		this.depth = depth;
 		this.ctx = ctx;
 		this.ring = ring;
@@ -49,8 +51,11 @@ final class VolumeTexture implements AutoCloseable {
 					.addressModeW(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE), null, handle), "create volume sampler");
 			sampler = handle.get(0);
 		}
-		staging = Buf.staging(ctx, data.length);
-		MemoryUtil.memByteBuffer(staging.mapped, data.length).put(data);
+		staging = Buf.staging(ctx, bytes);
+	}
+
+	ByteBuffer stagingBuffer(int bytes) {
+		return MemoryUtil.memByteBuffer(staging.mapped, bytes);
 	}
 
 	static byte[] read(boolean hdr) {
@@ -80,8 +85,8 @@ final class VolumeTexture implements AutoCloseable {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			var copy = VkBufferImageCopy.calloc(1, stack);
 			copy.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-			copy.imageOffset().set(slot % 8 * 128, slot / 8 * 72, 0);
-			copy.imageExtent().set(128, 72, depth);
+			copy.imageOffset().set(slot % 8 * CloudAtlas.SIZE, slot / 8 * CloudAtlas.HEIGHT, 0);
+			copy.imageExtent().set(CloudAtlas.SIZE, CloudAtlas.HEIGHT, depth);
 			vkCmdCopyBufferToImage(cb, tile.handle, image.image, VK_IMAGE_LAYOUT_GENERAL, copy);
 		}
 

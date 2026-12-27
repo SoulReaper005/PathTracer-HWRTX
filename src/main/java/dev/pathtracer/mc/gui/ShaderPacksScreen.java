@@ -6,13 +6,14 @@ import dev.pathtracer.mc.PathTracer;
 import dev.pathtracer.mc.PathTracerClient;
 import dev.pathtracer.mc.pack.ShaderPack;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -105,9 +106,13 @@ public final class ShaderPacksScreen extends Screen {
 				ByteBuffer header = ByteBuffer.wrap(png);
 				int w = header.getInt(16), h = header.getInt(20);
 				if (header.getLong(0) == 0x89504E470D0A1A0AL && w > 0 && w <= 512 && h > 0 && h <= 512) {
-					NativeImage pixels = NativeImage.read(new ByteArrayInputStream(png));
 					Identifier id = Identifier.fromNamespaceAndPath("pathtracer", "shaderpack_icon/" + loadedIcons.size());
-					minecraft.getTextureManager().register(id, new DynamicTexture(id::toString, pixels));
+
+					try (NativeImage pixels = NativeImage.read(new ByteArrayInputStream(png))) {
+						var texture = TextureResources.from2dImage(id::toString, pixels);
+						minecraft.getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+					}
+
 					loadedIcons.add(id);
 					return new Icon(id, w, h);
 				}
@@ -198,8 +203,8 @@ public final class ShaderPacksScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		super.extractRenderState(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		graphics.centeredText(font, title, width / 2, 15, 0xFFFFFFFF);
 		if (error != null) {
 			graphics.centeredText(font, font.plainSubstrByWidth(error.getString(), width - 16), width / 2, height - 41, 0xFFFF7777);
@@ -268,9 +273,9 @@ public final class ShaderPacksScreen extends Screen {
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+		public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 			int x = getContentX(), y = getContentY();
-			graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, x, y, 0, 0, 32, 32,
+			graphics.blit(GuiPipeline.TEXTURED, icon.texture, x, y, 0, 0, 32, 32,
 					icon.width, icon.height, icon.width, icon.height);
 			int available = getContentWidth() - 42;
 			graphics.text(font, font.plainSubstrByWidth(name.getString(), available), x + 40, y + 5, 0xFFFFFFFF);

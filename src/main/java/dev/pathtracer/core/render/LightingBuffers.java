@@ -13,6 +13,7 @@ final class LightingBuffers implements AutoCloseable {
 	private static final int CACHE_ENTRY_BYTES = 64;
 	private static final int SURFACE_BYTES = 64;
 	private static final int HISTORY_BYTES = 32;
+	private static final int WATER_CLOUD_BYTES = 16;
 	private static final int FILTER_BYTES = 16;
 	private static final int DIRECT_RESERVOIR_BYTES = 16;
 	private static final int PATH_RESERVOIR_BYTES = 32;
@@ -22,6 +23,7 @@ final class LightingBuffers implements AutoCloseable {
 	private final int historyUsage;
 	private Buf surfaces;
 	private Buf cloudPixels;
+	private final Buf[] waterClouds = new Buf[2];
 	private final Buf[] directReservoirs = new Buf[2];
 	private final Buf[] indirectReservoirs = new Buf[2];
 	private final Buf[] fogVolumes = new Buf[FrameRing.SLOTS];
@@ -65,7 +67,7 @@ final class LightingBuffers implements AutoCloseable {
 	}
 
 	long giBufferBytes() {
-		return size(cloudPixels) + size(fogVolumes) + size(directReservoirs) + size(indirectReservoirs) + size(surfaces)
+		return size(cloudPixels) + size(waterClouds) + size(fogVolumes) + size(directReservoirs) + size(indirectReservoirs) + size(surfaces)
 				+ size(history) + size(specularHistory) + size(filteredDiffuse) + size(filteredSpecular);
 	}
 
@@ -96,11 +98,13 @@ final class LightingBuffers implements AutoCloseable {
 		boolean indirect = f.diffuseGi || f.specularGi;
 		long pixels = (long) width * height;
 		long historyPixels = Math.ceilDiv((long) width, 2) * Math.ceilDiv((long) height, 2);
+		long waterBytes = cloudPixels != null && f.specularGi ? historyPixels * WATER_CLOUD_BYTES : 0;
 		long diffusePixels = fullResDiffuse ? pixels : historyPixels;
 		boolean paths = f.restirGi && f.diffuseGi && f.giDenoise;
 		long directBytes = indirect && f.giDenoise ? pixels * DIRECT_RESERVOIR_BYTES : 0;
 		long pathBytes = paths ? diffusePixels * PATH_RESERVOIR_BYTES : 0;
 		boolean reset = resizePair(directReservoirs, directBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+		reset |= resizePair(waterClouds, waterBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 		reset |= resizePair(indirectReservoirs, pathBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
 		if (!indirect) return true;
@@ -179,6 +183,8 @@ final class LightingBuffers implements AutoCloseable {
 		int previous = current ^ 1;
 		u.fogAddress(address(fogVolumes[slot]));
 		u.cloudPixelsAddr(address(cloudPixels));
+		u.currentWaterCloudAddr(address(waterClouds[current]));
+		u.previousWaterCloudAddr(address(waterClouds[previous]));
 		u.currentDiAddr(address(directReservoirs[current]));
 		u.previousDiAddr(address(directReservoirs[previous]));
 		u.currentPathAddr(address(indirectReservoirs[current]));
@@ -200,6 +206,7 @@ final class LightingBuffers implements AutoCloseable {
 	@Override
 	public void close() {
 		close(fogVolumes);
+		close(waterClouds);
 		close(directReservoirs);
 		close(indirectReservoirs);
 		close(history);

@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
@@ -168,7 +169,7 @@ public final class EntityCapture {
 		if (!active) return original;
 		TypeInfo info = types.computeIfAbsent(layer, l -> {
 			var id = layer.textureAtlasLocation();
-			var view = Minecraft.getInstance().getTextureManager().getTexture(id).getTextureView();
+			var view = Minecraft.getInstance().getTextureManager().getTexture(id).textureView();
 			int tex = textureIndex(view, id);
 			return tex < 0 ? SKIP : new TypeInfo(true, nonCasters, tex, false, true, false, false, 0, SkinLayer.NONE);
 		});
@@ -176,7 +177,8 @@ public final class EntityCapture {
 		Capture c = consumers.computeIfAbsent(layer, l -> {
 			Capture particles = new Capture(info);
 			particles.particle = true;
-			if (Minecraft.getInstance().getTextureManager().getTexture(layer.textureAtlasLocation()) instanceof TextureAtlas atlas) {
+			if (TextureAtlas.LOCATION_PARTICLES.equals(layer.textureAtlasLocation())) {
+				var atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
 				var suspendedId = Identifier.withDefaultNamespace("generic_0");
 				var suspended = atlas.getSprite(suspendedId);
 				if (suspended.contents().name().equals(suspendedId)) particles.suspendedSprite = suspended;
@@ -210,7 +212,7 @@ public final class EntityCapture {
 								   int radius, float intensity, String texture, float opacity) {
 		if (columns.isEmpty() || radius <= 0 || intensity <= 0) return false;
 		var id = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/" + texture + ".png");
-		int tex = textureIndex(Minecraft.getInstance().getTextureManager().getTexture(id).getTextureView(), id);
+		int tex = textureIndex(Minecraft.getInstance().getTextureManager().getTexture(id).textureView(), id);
 		if (tex <= 0) return false;
 		for (var column : columns) {
 			float x = (float) (column.x() + 0.5 - camX), z = (float) (column.z() + 0.5 - camZ);
@@ -287,7 +289,7 @@ public final class EntityCapture {
 		this.camX = camX;
 		this.camY = camY;
 		this.camZ = camZ;
-		var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+		var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
 		blockAtlasView = atlas instanceof VulkanGpuTextureView v ? v.vkImageView() : 0;
 		active = true;
 	}

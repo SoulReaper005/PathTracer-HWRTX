@@ -89,6 +89,38 @@ final class CloudPool {
 		return h ^ h >>> 16;
 	}
 
+	private static double smooth(double value) {
+		double t = Math.clamp(value, 0.0, 1.0);
+		return t * t * (3.0 - 2.0 * t);
+	}
+
+	private static double field(double x, double z) {
+		int ix = (int) Math.floor(x);
+		int iz = (int) Math.floor(z);
+		double u = smooth(x - ix);
+		double v = smooth(z - iz);
+		double a = (1 - u) * hash(ix, iz) + u * hash(ix + 1, iz);
+		double b = (1 - u) * hash(ix, iz + 1) + u * hash(ix + 1, iz + 1);
+		return ((1 - v) * a + v * b) * 0x1.0p-31;
+	}
+
+	private static int layout(int x, int z, int seed) {
+		double along = (0.8 * x + 0.6 * z) * 2;
+		double across = (0.8 * z - 0.6 * x) * 2;
+		double bend = field(along / 7, across / 9) * 2.4;
+		double band = field(along / 5 + 13, (across + bend) / 1.8);
+		double bank = smooth((field(x / 4.0 - 17, z / 4.0 + 5) - 0.14) * 2.2);
+		double channel = Math.abs(field(along / 12 - 6, (across + bend) / 5 + 11));
+		double openness = smooth((channel - 0.045) / 0.21);
+		double chain = smooth(0.58 + 0.83 * band + 0.17 * seed * 0x1.0p-31);
+		double coverage = (chain + bank * (1 - chain)) * openness;
+		double breaks = smooth((0.91 + field(along / 7, across / 4)) / 0.3);
+		double front = smooth(0.72 + field((along + bend) / 3, across / 9 - 8)) * breaks;
+		int clear = (int) Math.round(63 * coverage);
+		int storm = (int) Math.round(15 * front);
+		return (seed & 0x7ffe0000) | (storm << 13) | (clear << 7) | 64;
+	}
+
 	private long nearby(int cell) {
 		long used = 0;
 		int row = cell / SIDE;
@@ -161,7 +193,7 @@ final class CloudPool {
 			int seed = hash(cx, cz);
 			int slot = choose(cx, cz, seed, i);
 			refs[slot]++;
-			cells[i] = (seed & 0x7fffff00) | slot;
+			cells[i] = layout(cx, cz, seed) | slot;
 		}
 
 		centerX = x;

@@ -1,7 +1,6 @@
 package dev.pathtracer.mc.world;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.pathtracer.core.world.SectionMeshData;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -58,7 +57,6 @@ public final class SectionMesher {
 	private final IntArrayList grassOverlayUvs = new IntArrayList();
 	private int firstGrassFace = -1;
 	private final IntArrayList lights = new IntArrayList();
-	private final FluidCapture[] fluidCapture = new FluidCapture[LAYERS];
 
 	public SectionMesher(BlockStateModelSet blockModels, FluidStateModelSet fluidModels, BlockColors blockColors) {
 		this.blockModels = blockModels;
@@ -69,7 +67,6 @@ public final class SectionMesher {
 			pos[i] = new FloatArrayList();
 			uv[i] = new FloatArrayList();
 			info[i] = new IntArrayList();
-			fluidCapture[i] = new FluidCapture(i);
 		}
 	}
 
@@ -110,18 +107,19 @@ public final class SectionMesher {
 			FluidState fluid = state.getFluidState();
 			if (!fluid.isEmpty()) {
 				int flags = fluid.is(FluidTags.WATER) ? WATER : 0;
-				for (FluidCapture c : fluidCapture) {
-					c.blockLight = emission;
-					c.flags = flags;
-				}
-				fluidRenderer.tesselate(level, p, layer -> fluidCapture[layerOf(layer)], state, fluid);
+				fluidRenderer.tesselate(level, p, (layer, x, y, z, quad, color, brightness, lightCoords) -> {
+					int index = layerOf(layer);
+					putVertices(index, x, y, z, quad);
+					info[index].add(color);
+					info[index].add((emission & 15) | (index << 4) | flags);
+				}, state, fluid);
 			}
 			if (state.getRenderShape() == RenderShape.MODEL) {
 				var block = state.getBlock();
 				final int flags = materialFlags(block);
 				final int glassColor = switch (block) {
-					case StainedGlassBlock glass -> glass.getColor().getTextureDiffuseColor();
-					case StainedGlassPaneBlock pane -> pane.getColor().getTextureDiffuseColor();
+					case StainedGlassBlock glass -> glass.getColor();
+					case StainedGlassPaneBlock pane -> pane.getColor();
 					default -> -1;
 				};
 				firstGrassFace = block == Blocks.GRASS_BLOCK ? info[0].size() / 2 : -1;
@@ -147,6 +145,15 @@ public final class SectionMesher {
 		if ((flags & FLAME) != 0) layer = 1;
 		if (firstGrassFace >= 0 && layer == 1 && mergeGrassOverlay(x, y, z, quad, instance)) return;
 
+		putVertices(layer, x, y, z, quad);
+		int light = Math.max(blockLight, quad.materialInfo().lightEmission());
+		int sky = 0;
+		for (int v = 0; v < 4; v++) sky += (instance.getLightCoords(v) >> 20) & 15;
+		info[layer].add((flags & STAINED_GLASS) != 0 ? glassColor : instance.getColor());
+		info[layer].add((light & 15) | (layer << 4) | flags | (((sky + 2) / 4) << 26));
+	}
+
+	private void putVertices(int layer, float x, float y, float z, BakedQuad quad) {
 		FloatArrayList ps = pos[layer], us = uv[layer];
 		for (int v = 0; v < 4; v++) {
 			Vector3fc p = quad.position(v);
@@ -157,11 +164,6 @@ public final class SectionMesher {
 			us.add(UVPair.unpackU(packed));
 			us.add(UVPair.unpackV(packed));
 		}
-		int light = Math.max(blockLight, quad.materialInfo().lightEmission());
-		int sky = 0;
-		for (int v = 0; v < 4; v++) sky += (instance.getLightCoords(v) >> 20) & 15;
-		info[layer].add((flags & STAINED_GLASS) != 0 ? glassColor : instance.getColor(0));
-		info[layer].add((light & 15) | (layer << 4) | flags | (((sky + 2) / 4) << 26));
 	}
 
 	private boolean mergeGrassOverlay(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
@@ -177,7 +179,7 @@ public final class SectionMesher {
 				grassOverlayUvs.add(packUv(UVPair.unpackU(packed), UVPair.unpackV(packed)));
 			}
 
-			info[0].set(face * 2, (instance.getColor(0) & 0xFFFFFF) | ((index >>> 12) << 24));
+			info[0].set(face * 2, (instance.getColor() & 0xFFFFFF) | ((index >>> 12) << 24));
 			info[0].set(face * 2 + 1, info[0].getInt(face * 2 + 1) | GRASS_OVERLAY | ((index & 0xFFF) << 8));
 			return true;
 		}
@@ -237,42 +239,6 @@ public final class SectionMesher {
 		}
 
 		return new SectionMeshData(sx, sy, sz, total, counts[0], counts[0] + counts[1], buf, lightArr);
-	}
-
-	private final class FluidCapture implements VertexConsumer {
-		private final int layer;
-		int blockLight, flags;
-		private int vertex;
-		private int color;
-
-		FluidCapture(int layer) {
-			this.layer = layer;
-		}
-
-		@Override
-		public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
-			pos[layer].add(x);
-			pos[layer].add(y);
-			pos[layer].add(z);
-			uv[layer].add(u);
-			uv[layer].add(v);
-			if (vertex == 0) this.color = color;
-			if (++vertex == 4) {
-				vertex = 0;
-				info[layer].add(this.color);
-				info[layer].add((blockLight & 15) | (layer << 4) | flags);
-			}
-		}
-
-		@Override public VertexConsumer addVertex(float x, float y, float z) { throw new UnsupportedOperationException(); }
-		@Override public VertexConsumer setColor(int r, int g, int b, int a) { return this; }
-		@Override public VertexConsumer setColor(int color) { return this; }
-		@Override public VertexConsumer setUv(float u, float v) { return this; }
-		@Override public VertexConsumer setUv1(int u, int v) { return this; }
-		@Override public VertexConsumer setUv2(int u, int v) { return this; }
-		@Override public VertexConsumer setUv3(float u, float v) { return this; }
-		@Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
-		@Override public VertexConsumer setLineWidth(float width) { return this; }
 	}
 
 	private record UnshadedRegion(RenderSectionRegion region) implements BlockAndTintGetter {

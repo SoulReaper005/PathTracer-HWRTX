@@ -3,6 +3,7 @@ package dev.pathtracer.mc;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.debug.ChunkBorderRenderer;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
@@ -39,7 +40,8 @@ public final class ChunkBorderPass {
 			var target = client.gameRenderer.mainRenderTarget();
 			try (var prepared = dispatcher.prepareFrame(submits);
 				 var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "LuxelWave chunk borders",
-						 target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
+						 RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(),
+						 target.getDepthTextureView(), OptionalDouble.empty())) {
 				RenderSystem.bindDefaultUniforms(pass);
 				prepared.executeAlwaysOnTop(pass);
 			}

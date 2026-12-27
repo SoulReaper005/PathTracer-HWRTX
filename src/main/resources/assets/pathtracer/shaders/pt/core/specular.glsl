@@ -66,7 +66,7 @@ vec3 glassFaceNormal(Hit hit, vec3 direction) {
 }
 
 vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel, uint rng, bool mirror,
-		float pathDepth, vec3 mirrorNormal, out float hitDistance, inout int remaining, out GlassReflection pending) {
+		bool waterCloud, float pathDepth, vec3 mirrorNormal, out float hitDistance, inout int remaining, out GlassReflection pending) {
 	pending = GlassReflection(vec3(0), vec3(0), vec3(0));
 	bool virtualView = pathDepth > 0.0;
 	mat3 unfold = mirrorTransform(mirrorNormal);
@@ -80,7 +80,16 @@ vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel
 		float limit = found ? hit.t : 8192.0;
 		float tCloud;
 		vec3 cloudNormal, cloudColor;
-		bool cloud = traceClouds(origin, direction, limit, tCloud, cloudNormal, cloudColor);
+		bool cloud;
+#if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
+		if (waterCloud && bounce == 0) {
+			cloudNormal = vec3(0);
+			cloud = sampleWaterCloud(pixel, origin, direction, limit, tCloud, cloudColor);
+		} else
+#endif
+		{
+			cloud = traceClouds(origin, direction, limit, tCloud, cloudNormal, cloudColor);
+		}
 		if (cloud) limit = tCloud;
 		if (glass.t > 0.0 && glass.t < limit) {
 			if (remaining > 0 && maxc(weight) > 0.001 && maxc(pending.weight) == 0.0) {
@@ -172,6 +181,10 @@ vec3 traceSpecular(uvec4 guide, vec4 specular, vec3 viewRay, ivec2 pixel, uint r
 		weight *= min(pdfRatio, 8.0);
 	}
 	vec3 origin = pt.camPos.xyz + viewRay * uintBitsToFloat(guide.x) + ng * 0.002;
+	bool waterCloud = false;
+#if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
+	waterCloud = pt.currentWaterCloudAddr != 0ul && mirror && origin.y < pt.cloudA.z && waterCloudSurface(guide);
+#endif
 	bool virtualView = mirror && (pt.resolution.w & FRAME_RR_MOTION) != 0u && (guide.z >> 24) == 0u
 		&& maxc(specular.rgb) > 0.5 && (guide.y >> 24) < 32u;
 	int remaining = MAX_REFLECTION_SEGMENTS;
@@ -181,7 +194,8 @@ vec3 traceSpecular(uvec4 guide, vec4 specular, vec3 viewRay, ivec2 pixel, uint r
 		GlassReflection pending;
 		float distance;
 		bool first = remaining == MAX_REFLECTION_SEGMENTS;
-		radiance += traceReflectionBranch(origin, wi, weight, pixel, rng, mirror && first, pathDepth, ns, distance, remaining, pending);
+		radiance += traceReflectionBranch(origin, wi, weight, pixel, rng, mirror && first, waterCloud && first,
+				pathDepth, ns, distance, remaining, pending);
 		if (first) hitDistance = distance;
 		if (maxc(pending.weight) <= 0.0) break;
 		++remaining;

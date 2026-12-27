@@ -14,7 +14,8 @@ const int PASS_RR_UPSAMPLE = 12;
 const int PASS_TRAIN_RR_CACHE = 13;
 const int PASS_RR_CACHE_INPUT = 14;
 const int PASS_RR_CACHE_MISSES = 15;
-const int PASS_RENDER_CLOUDS = 16;
+const int PASS_REFLECT_CLOUDS = 16;
+const int PASS_RENDER_CLOUDS = 17;
 
 const uint FRAME_WORLD_CACHE = 1u;
 const uint FRAME_SAMPLE_GI_LIGHTS = 2u;

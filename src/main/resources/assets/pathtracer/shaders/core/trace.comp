@@ -43,6 +43,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 #include "pt/core/history.glsl"
 #include "pt/core/restir_gi.glsl"
 #include "pt/core/diffuse.glsl"
+#include "pt/core/water_clouds.glsl"
 #include "pt/core/specular.glsl"
 #include "pt/core/filter.glsl"
 #include "pt/core/output.glsl"
@@ -52,6 +53,12 @@ void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
 	ivec2 size = ivec2(pt.resolution.xy);
 	ivec2 halfSize = (size + 1) / 2;
+	if (tracePass == PASS_REFLECT_CLOUDS) {
+#if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
+		if (all(lessThan(pixel, halfSize))) renderWaterClouds(pixel, halfSize);
+#endif
+		return;
+	}
 	if (tracePass == PASS_RENDER_CLOUDS) {
 #if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
 		renderCloudPixel(pixel);

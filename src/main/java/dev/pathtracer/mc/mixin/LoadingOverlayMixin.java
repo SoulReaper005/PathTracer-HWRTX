@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LoadingOverlay.class)
 abstract class LoadingOverlayMixin {
-	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE",
+	@ModifyExpressionValue(method = "update", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/server/packs/resources/ReloadInstance;getActualProgress()F"))
 	private float pathtracer$loadingProgress(float vanilla) {
 		return PathTracer.get().loadingProgress(vanilla);

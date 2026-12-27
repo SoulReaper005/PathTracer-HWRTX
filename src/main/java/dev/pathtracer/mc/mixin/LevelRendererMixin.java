@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,9 +31,8 @@ public class LevelRendererMixin implements ChunkBorderPass.Access {
 	}
 
 	@Inject(method = "render", at = @At("HEAD"))
-	private void pathtracer$beginCapture(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState,
-										 GpuBufferSlice terrainFog, Vector4f fogColor, boolean shouldRenderSky, boolean consistentDepthRequired,
-										 CallbackInfo ci) {
+	private void pathtracer$beginCapture(GraphicsResourceAllocator resourceAllocator, boolean renderOutline,
+			CameraRenderState cameraState, GpuBufferSlice terrainFog, boolean consistentDepthRequired, CallbackInfo ci) {
 		if (PathTracer.get().isActive()) EntityCapture.get().begin(cameraState.pos.x, cameraState.pos.y, cameraState.pos.z);
 	}
 

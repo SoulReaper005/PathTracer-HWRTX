@@ -339,14 +339,14 @@ public final class PathTracer {
 				var atlas = mc.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.CELESTIALS);
 				var id = net.minecraft.resources.Identifier.withDefaultNamespace("sun");
 				var sprite = atlas.getSprite(id);
-				frame.sunTexture = Math.max(0, capture.registerTexture(atlas.getTextureView(), id));
+				frame.sunTexture = Math.max(0, capture.registerTexture(atlas.getTexture().textureView(), id));
 				frame.sunUv.set(sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1());
 				var moon = atlas.getSprite(net.minecraft.resources.Identifier.withDefaultNamespace(
 						"moon/" + levelState.skyRenderState.moonPhase.getSerializedName()));
 				frame.moonUv.set(moon.getU1(), moon.getV1(), moon.getU0(), moon.getV0());
 			} else if (frame.dimension == 2) {
 				var skyId = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/end_sky.png");
-				var skyView = mc.getTextureManager().getTexture(skyId).getTextureView();
+				var skyView = mc.getTextureManager().getTexture(skyId).textureView();
 				frame.endSkyTexture = Math.max(0, capture.registerTexture(skyView, skyId));
 				var flash = level.endFlashState();
 				float intensity = flash == null ? 0.0f : flash.getIntensity(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
@@ -355,7 +355,7 @@ public final class PathTracer {
 					var atlas = mc.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.CELESTIALS);
 					var id = net.minecraft.resources.Identifier.withDefaultNamespace("end_flash");
 					var sprite = atlas.getSprite(id);
-					frame.sunTexture = Math.max(0, capture.registerTexture(atlas.getTextureView(), id));
+					frame.sunTexture = Math.max(0, capture.registerTexture(atlas.getTexture().textureView(), id));
 					frame.endFlashUv.set(sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1());
 					frame.endFlash.set(flash.getXAngle(), flash.getYAngle(), intensity);
 				}
@@ -538,7 +538,7 @@ public final class PathTracer {
 
 	private CompletableFuture<Void> bootstrap(Executor prepare, Executor apply) {
 		if (PathTracerClient.isBlockedByOtherMods()) {
-			disable("Iris is installed: the path tracer and Iris cannot run together (Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–2)");
+			disable("Iris is installed: the path tracer and Iris cannot run together (Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћвЂ“2)");
 			return CompletableFuture.completedFuture(null);
 		}
 		GpuDevice device = RenderSystem.getDevice();
@@ -912,7 +912,13 @@ public final class PathTracer {
 	}
 
 	public void reloadPack() {
-		if (state == State.ACTIVE && !switchingPack) loadPack();
+		if (state != State.ACTIVE || switchingPack) return;
+
+		if (renderer != null) {
+			renderer.reloadCloudShapes();
+		}
+
+		loadPack();
 	}
 
 	public void startFrameBenchmark() {
@@ -1020,7 +1026,7 @@ public final class PathTracer {
 			config.save();
 			chat(config.enabled ? "enabled" : "disabled (vanilla renderer)", ChatFormatting.GRAY);
 		}
-		if (f8 && !f8Down && state == State.ACTIVE) loadPack();
+		if (f8 && !f8Down) reloadPack();
 		f7Down = f7;
 		f8Down = f8;
 	}

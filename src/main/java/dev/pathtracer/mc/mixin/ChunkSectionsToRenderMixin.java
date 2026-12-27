@@ -9,13 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkSectionsToRender.class)
 public class ChunkSectionsToRenderMixin {
-	@Inject(method = "renderGroup", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "renderLayers", at = @At("HEAD"), cancellable = true)
 	private void pathtracer$skipTerrain(CallbackInfo ci) {
-		if (PathTracer.get().isActive()) ci.cancel();
-	}
-
-	@Inject(method = "renderOit", at = @At("HEAD"), cancellable = true)
-	private void pathtracer$skipTerrainOit(CallbackInfo ci) {
 		if (PathTracer.get().isActive()) ci.cancel();
 	}
 }

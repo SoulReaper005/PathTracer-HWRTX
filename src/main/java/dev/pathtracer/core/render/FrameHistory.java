@@ -6,6 +6,7 @@ final class FrameHistory {
 	private final Matrix4f projection = new Matrix4f();
 	private final Matrix4f inverseProjection = new Matrix4f();
 	private double x, y, z;
+	private double cloudDrift;
 	private float time;
 	private int lightRevision;
 	private boolean valid;
@@ -24,6 +25,7 @@ final class FrameHistory {
 		x = frame.camX;
 		y = frame.camY;
 		z = frame.camZ;
+		cloudDrift = frame.cloudDrift;
 		time = frame.timeSeconds;
 		lightRevision = revision;
 		valid = true;
@@ -50,5 +52,6 @@ final class FrameHistory {
 		u.previousProjection(projection);
 		u.previousInverseProjection(inverseProjection);
 		u.previousCamera(dx, dy, dz, reuse ? 1 : 0);
+		u.cloudDriftDelta((float) (frame.cloudDrift - cloudDrift));
 	}
 }

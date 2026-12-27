@@ -160,8 +160,8 @@ final class ShaderPackOptionsScreen extends OptionsSubScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		super.extractRenderState(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		if (status != null) {
 			graphics.centeredText(font, font.plainSubstrByWidth(status.getString(), width - 16), width / 2, height - 9,
 					failed ? 0xFFFF7777 : 0xFFAAFFAA);

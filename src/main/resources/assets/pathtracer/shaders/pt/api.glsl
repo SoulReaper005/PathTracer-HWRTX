@@ -59,6 +59,9 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	float cutoutFilterStart;
 	uint64_t cloudPixelsAddr;
 	vec2 cloudSize;
+	uint64_t currentWaterCloudAddr;
+	uint64_t previousWaterCloudAddr;
+	float cloudDriftDelta;
 } pt;
 
 #define PT_FLAG_EMISSIVE 1

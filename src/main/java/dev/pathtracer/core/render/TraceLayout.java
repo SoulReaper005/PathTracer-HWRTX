@@ -5,7 +5,7 @@ public final class TraceLayout {
 	static final int UPDATE_CACHE = 4, GATHER_SPECULAR = 5, FILTER_DIFFUSE = 6, FILTER_SPECULAR = 7;
 	static final int RR_INPUT = 8, RR_RESOLVE = 9, INTEGRATE_FOG = 10;
 	static final int RR_GATHER = 11, RR_UPSAMPLE = 12, TRAIN_RR_CACHE = 13;
-	static final int RR_CACHE_INPUT = 14, RR_CACHE_MISSES = 15, RENDER_CLOUDS = 16;
+	static final int RR_CACHE_INPUT = 14, RR_CACHE_MISSES = 15, REFLECT_CLOUDS = 16, RENDER_CLOUDS = 17;
 
 	public static final int PASS_COUNT = RENDER_CLOUDS + 1;
 

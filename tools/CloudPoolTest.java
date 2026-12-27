@@ -9,14 +9,16 @@ class CloudPoolTest {
 	public static void main(String[] args) {
 		CloudPool pool = new CloudPool();
 		Set<Integer> unique = new HashSet<>();
-		Map<Long, Integer> last = new HashMap<>();
+		Map<Long, Long> last = new HashMap<>();
+		Set<Integer> coverage = new HashSet<>();
+		Set<Integer> fronts = new HashSet<>();
 		int swaps = 0, rare = 0, checks = 0;
 
 		for (int step = 0; step < 3000; step++) {
 			int x = step - 1500;
 			int z = (int) (Math.sin(step / 30.0) * 25) + step / 500 * 700;
 			int[] cells = pool.update(x, z);
-			Map<Long, Integer> now = new HashMap<>();
+			Map<Long, Long> now = new HashMap<>();
 			Set<Integer> specials = new HashSet<>();
 
 			for (int i = 0; i < cells.length; i++) {
@@ -25,7 +27,11 @@ class CloudPoolTest {
 				if (pool.pending(slot) >= 0) throw new AssertionError();
 				unique.add(shape);
 				long key = ((long) (x + i % 35) << 32) | Integer.toUnsignedLong(z + i / 35);
-				int state = shape * 64 + slot;
+				if ((cells[i] & 64) == 0) throw new AssertionError();
+
+				coverage.add(cells[i] >> 7 & 63);
+				fronts.add(cells[i] >> 13 & 15);
+				long state = ((long) shape << 32) | cells[i];
 
 				if (last.containsKey(key)) {
 					if (last.get(key) != state) throw new AssertionError();
@@ -59,5 +65,6 @@ class CloudPoolTest {
 
 		System.out.printf("Unique %d, swaps %d, rare %d, checks %d%n", unique.size(), swaps, rare, checks);
 		if (unique.size() != 172 || swaps == 0 || checks == 0) throw new AssertionError();
+		if (coverage.size() != 64 || fronts.size() != 16) throw new AssertionError();
 	}
 }
