@@ -31,7 +31,7 @@ public final class RtFeatures {
 	private static final VulkanPNextStruct RQ_FEATURES = new VulkanPNextStruct(VkPhysicalDeviceRayQueryFeaturesKHR.class);
 
 	public static final FeatureSet PIPELINE_BINARIES = new FeatureSet("LuxelWave: pipeline binaries",
-			Set.of("VK_KHR_pipeline_binary", "VK_KHR_maintenance5"),
+			Set.of("VK_KHR_pipeline_binary", "VK_KHR_maintenance5", "VK_KHR_dynamic_rendering"),
 			Set.of(new VulkanFeature(new VulkanPNextStruct(VkPhysicalDevicePipelineBinaryFeaturesKHR.class), "pipelineBinaries")),
 			device -> true);
 
