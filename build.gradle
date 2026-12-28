@@ -41,10 +41,26 @@ loom {
 	}
 }
 
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Optional for players, never bundled. Run without it: -Dfabric.debug.disableModIds=sodium
+	implementation "maven.modrinth:sodium:${project.sodium_version}"
 	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
 }
 

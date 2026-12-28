@@ -10,15 +10,22 @@
 	"entrypoints": {
 		"client": [
 			"dev.pathtracer.mc.PathTracerClient"
+		],
+		"sodium:config_api_user": [
+			"dev.pathtracer.mc.compat.SodiumConfig"
 		]
 	},
 	"mixins": [
-		"pathtracer.mixins.json"
+		"pathtracer.mixins.json",
+		"pathtracer.sodium.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "26.4.1",
 		"java": ">=25",
 		"fabric-api": ">=0.170.1+26.4.1"
+	},
+	"suggests": {
+		"sodium": ">=0.9.4"
 	}
 }

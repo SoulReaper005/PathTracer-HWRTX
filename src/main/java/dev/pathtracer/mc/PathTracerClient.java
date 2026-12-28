@@ -16,6 +16,8 @@ public final class PathTracerClient implements ClientModInitializer {
 	public static final String MOD_ID = "pathtracer";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+	public static final boolean SODIUM_LOADED = FabricLoader.getInstance().isModLoaded("sodium");
+
 	public static boolean isBlockedByOtherMods() {
 		return FabricLoader.getInstance().isModLoaded("iris");
 	}

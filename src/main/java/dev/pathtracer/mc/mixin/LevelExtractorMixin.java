@@ -3,6 +3,7 @@ package dev.pathtracer.mc.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.pathtracer.mc.PathTracer;
+import dev.pathtracer.mc.PathTracerClient;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +29,8 @@ public class LevelExtractorMixin {
 
 	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))
 	private void pathtracer$sectionDirty(int x, int y, int z, boolean playerChanged, CallbackInfo ci) {
+		// Sodium bypasses this method for most updates; SodiumWorldRendererMixin sees all of them.
+		if (PathTracerClient.SODIUM_LOADED) return;
 		PathTracer.get().world().markDirty(x, y, z, playerChanged);
 	}
 }

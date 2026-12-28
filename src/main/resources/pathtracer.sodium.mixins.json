@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.pathtracer.mc.compat.mixin",
+	"plugin": "dev.pathtracer.mc.compat.SodiumMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"SodiumWorldRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
