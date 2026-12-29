@@ -10,7 +10,7 @@
   "pathtracer.dlss.quality": "Качество",
   "pathtracer.dlss.balanced": "Баланс",
   "pathtracer.dlss.performance": "Производительность",
-  "pathtracer.dlss.tooltip": "Работает с шумоподавлением NVIDIA при включённом рассеянном освещении или отражениях. DLAA сохраняет родное разрешение.",
+  "pathtracer.dlss.tooltip": "Работает с шумоподавлением NVIDIA при включённом рассеянном освещении или отражениях. DLAA сохраняет родное разрешение. По умолчанию: «Качество» в 4K и DLAA при меньшем разрешении.",
   "pathtracer.shaderpacks": "Шейдерпаки",
   "pathtracer.shaderpacks.off": "Выключено",
   "pathtracer.shaderpacks.off.description": "Стандартный рендер Minecraft",

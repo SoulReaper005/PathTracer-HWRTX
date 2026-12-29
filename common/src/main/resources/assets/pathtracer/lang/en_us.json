@@ -10,7 +10,7 @@
   "pathtracer.dlss.quality": "Quality",
   "pathtracer.dlss.balanced": "Balanced",
   "pathtracer.dlss.performance": "Performance",
-  "pathtracer.dlss.tooltip": "Requires NVIDIA denoising with diffuse GI or reflections. DLAA keeps native resolution.",
+  "pathtracer.dlss.tooltip": "Requires NVIDIA denoising with diffuse GI or reflections. DLAA keeps native resolution. The default is Quality at 4K and DLAA below it.",
   "pathtracer.shaderpacks": "Shader Packs",
   "pathtracer.shaderpacks.off": "Off",
   "pathtracer.shaderpacks.off.description": "Use the standard Minecraft renderer",

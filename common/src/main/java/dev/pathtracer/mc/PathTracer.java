@@ -869,7 +869,13 @@ public final class PathTracer {
 	public boolean diffuseGiEnabled() { return config.diffuseGi; }
 	public boolean specularGiEnabled() { return config.specularGi; }
 	public DlssMode dlssMode() {
-		return config.dlss == null ? DlssMode.DLAA : config.dlss;
+		return config.dlss == null ? defaultDlssMode() : config.dlss;
+	}
+
+	/** Native resolution, or Quality from 4K up. Follows the window, which often gets its final size after startup. */
+	public static DlssMode defaultDlssMode() {
+		var window = Minecraft.getInstance().getWindow();
+		return (long) window.getWidth() * window.getHeight() >= 3840L * 2160L ? DlssMode.QUALITY : DlssMode.DLAA;
 	}
 
 	public void setDlssMode(DlssMode mode) {

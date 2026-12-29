@@ -59,7 +59,7 @@ public final class SodiumConfig implements ConfigEntryPoint {
 				.setAllowedValues(nvidiaAvailable ? EnumSet.allOf(Denoiser.class) : EnumSet.of(Denoiser.OFF, Denoiser.BUILTIN));
 		var reconstruction = builder.createOptionGroup().addOption(denoiser);
 		if (nvidiaAvailable) {
-			reconstruction.addOption(choice(builder, "dlss", DlssMode.class, defaults.dlss, tracer::setDlssMode, tracer::dlssMode)
+			reconstruction.addOption(choice(builder, "dlss", DlssMode.class, PathTracer.defaultDlssMode(), tracer::setDlssMode, tracer::dlssMode)
 					.setName(Component.literal("DLSS")));
 		}
 		reconstruction.addOption(toggle(builder, "half_res_rr_gi", defaults.halfResRrGi,

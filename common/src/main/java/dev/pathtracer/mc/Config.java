@@ -21,7 +21,8 @@ public final class Config {
 
 	public boolean enabled = true;
 	public boolean diffuseGi = true;
-	public DlssMode dlss = DlssMode.DLAA;
+	/** Null until the player picks one, see {@link PathTracer#defaultDlssMode}. */
+	public DlssMode dlss;
 	public boolean halfResRrGi = false;
 	public int diffuseRays = 4;
 	public int diffuseBounces = 2;
