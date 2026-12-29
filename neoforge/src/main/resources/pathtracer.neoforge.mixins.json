@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.pathtracer.neoforge.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ClientChunkCacheMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

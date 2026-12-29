@@ -1,0 +1,41 @@
+// Shared by the loader modules: compiles common's sources into the module and packages its jar.
+configurations {
+	commonJava {
+		canBeConsumed = false
+	}
+	commonResources {
+		canBeConsumed = false
+	}
+}
+
+dependencies {
+	compileOnly project(':common') // for IDEs, the classes come from the sources below
+	commonJava project(path: ':common', configuration: 'commonJava')
+	commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava') {
+	source(configurations.commonJava)
+}
+
+tasks.named('processResources') {
+	from(configurations.commonResources)
+	exclude 'assets/pathtracer/luts/clouds.r8.gz'
+	def version = project.version
+	inputs.property "version", version
+	filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) {
+		expand "version": version
+	}
+}
+
+tasks.named('sourcesJar') {
+	from(configurations.commonJava)
+	from(configurations.commonResources)
+}
+
+tasks.named('jar') {
+	exclude 'dev/pathtracer/tools/**'
+	from(rootProject.file('docs/RELEASE.md')) {
+		into 'META-INF'
+	}
+}

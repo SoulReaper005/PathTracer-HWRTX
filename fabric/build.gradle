@@ -2,14 +2,7 @@ plugins {
 	id 'net.fabricmc.fabric-loom'
 }
 
-configurations {
-	commonJava {
-		canBeConsumed = false
-	}
-	commonResources {
-		canBeConsumed = false
-	}
-}
+apply from: rootProject.file('gradle/loader.gradle')
 
 loom {
 	mods {
@@ -53,36 +46,6 @@ dependencies {
 	// Optional for players, never bundled. Run without it: -Dfabric.debug.disableModIds=sodium
 	implementation "maven.modrinth:sodium:${project.sodium_version}"
 	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
-
-	compileOnly project(':common') // for IDEs, the classes come from the sources below
-	commonJava project(path: ':common', configuration: 'commonJava')
-	commonResources project(path: ':common', configuration: 'commonResources')
-}
-
-tasks.named('compileJava') {
-	source(configurations.commonJava)
-}
-
-tasks.named('processResources') {
-	from(configurations.commonResources)
-	exclude 'assets/pathtracer/luts/clouds.r8.gz'
-	def version = project.version
-	inputs.property "version", version
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.named('sourcesJar') {
-	from(configurations.commonJava)
-	from(configurations.commonResources)
-}
-
-tasks.named('jar') {
-	exclude 'dev/pathtracer/tools/**'
-	from(rootProject.file('docs/RELEASE.md')) {
-		into 'META-INF'
-	}
 }
 
 // Standalone check of the Vulkan/RT environment through Minecraft's own LWJGL:

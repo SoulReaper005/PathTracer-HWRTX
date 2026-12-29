@@ -1,0 +1,43 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MPL-2.0"
+
+[[mods]]
+modId = "pathtracer"
+version = "${version}"
+displayName = "LuxelWave"
+description = "Real-time path tracing for Minecraft Java on the Vulkan backend (NVIDIA RTX, ray query)."
+
+[modproperties.pathtracer]
+"sodium:config_api_user" = "dev.pathtracer.mc.compat.SodiumConfig"
+
+[[mixins]]
+config = "pathtracer.mixins.json"
+
+[[mixins]]
+config = "pathtracer.neoforge.mixins.json"
+
+[[mixins]]
+config = "pathtracer.sodium.mixins.json"
+requiredMods = ["sodium"]
+
+[[dependencies.pathtracer]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.4.1.7-beta,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.pathtracer]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.4.1]"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.pathtracer]]
+modId = "sodium"
+type = "optional"
+versionRange = "[0.9.4,)"
+ordering = "NONE"
+side = "CLIENT"

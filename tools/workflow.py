@@ -17,12 +17,13 @@ VOLT = ROOT / "VOLT"
 
 def fingerprint():
     digest = hashlib.sha256()
-    for folder in ("common/src", "fabric/src", "VOLT/shaders"):
+    for folder in ("common/src", "fabric/src", "neoforge/src", "VOLT/shaders"):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file():
                 digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
                 digest.update(hashlib.sha256(path.read_bytes()).digest())
-    for name in ("build.gradle", "common/build.gradle", "fabric/build.gradle", "gradle/frame-uniforms.gradle", "settings.gradle", "gradle.properties",
+    for name in ("build.gradle", "common/build.gradle", "fabric/build.gradle", "neoforge/build.gradle",
+                 "gradle/loader.gradle", "gradle/frame-uniforms.gradle", "settings.gradle", "gradle.properties",
                  "VOLT/pack.json", "VOLT/options.glsl", "VOLT/build.py"):
         path = ROOT / name
         if path.is_file():
