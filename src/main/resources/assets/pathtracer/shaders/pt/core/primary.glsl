@@ -72,7 +72,7 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 #endif
 		vec3 pos = orig + dir * h.t;
 		shadowPixelFootprint = angle * h.t / sqrt(max(abs(dot(ng, dir)), 0.18));
-		result.directDepth = vec4(directLight(s, ng, pos, dir, false, false, false, 0u, !dynamicSurface)
+		result.directDepth = vec4(directLight(s, ng, pos, dir, false, false, false, 0u, !dynamicSurface, orig)
 			+ entityLighting(s, ng, pos, dir, false), h.t);
 		shadowPixelFootprint = 0.0;
 		uint flags = hitInfo(h).y;

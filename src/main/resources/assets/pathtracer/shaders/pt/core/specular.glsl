@@ -141,7 +141,7 @@ vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel
 			else unfold = unfold * mirrorTransform(normal);
 		}
 		vec3 light = directLight(surface, ng, pos, direction, false, false,
-			!mirror && (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false);
+			!mirror && (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false, origin);
 		light += entityLighting(surface, ng, pos, direction, false);
 		light += reflectionBounce(pos, ng, surface, pixel, rng, mirror);
 		radiance += weight * light * (water ? 1.0 - fresnel : vec3(1));

@@ -48,7 +48,7 @@ vec3 submergedRadiance(vec3 origin, vec3 direction, uint mask, float angle, floa
 	primaryPixelAngle = 0.0;
 	vec3 pos = origin + direction * h.t;
 	shadowPixelFootprint = angle * (entry + h.t) / sqrt(max(abs(dot(normal, direction)), 0.18));
-	vec3 radiance = directLight(surface, normal, pos, direction, false, false, false, 0u, false)
+	vec3 radiance = directLight(surface, normal, pos, direction, false, false, false, 0u, false, origin)
 		+ entityLighting(surface, normal, pos, direction, false);
 	shadowPixelFootprint = 0.0;
 	radiance = underwaterSkyFloor(surface, normal, hitInfo(h).y, radiance);
@@ -87,7 +87,7 @@ vec3 shadeHit(vec3 origin, vec3 direction, Hit hit) {
 	bool dynamicSurface;
 	PtSurface s = readSurface(direction, hit, ng, key, dynamicSurface);
 	vec3 pos = origin + direction * hit.t;
-	return directLight(s, ng, pos, direction, false, false, false, 0u, false) + entityLighting(s, ng, pos, direction, false);
+	return directLight(s, ng, pos, direction, false, false, false, 0u, false, origin) + entityLighting(s, ng, pos, direction, false);
 }
 
 vec3 aboveWaterRadiance(vec3 origin, vec3 direction, float angle) {

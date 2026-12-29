@@ -1,10 +1,28 @@
-vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission, bool diffuseOnly, bool weighted, uint rng, bool primary) {
+// Share of an emissive block's light that the light grid already delivers to the receiver.
+// It drops to zero over the last quarter of the light's range, where the grid light itself fades out.
+float gridLightCoverage(vec3 receiver, vec3 emitterBlock) {
+	uvec4 cell = lightCell(receiver);
+	uint count = min(cell.y, uint(PT_MAX_LIGHTS_PER_PIXEL));
+	ivec3 offset = ivec3(emitterBlock - floor(receiver / 16.0) * 16.0) + 16;
+	if (any(lessThan(offset, ivec3(0))) || any(greaterThan(offset, ivec3(63)))) return 0.0;
+	uint packedBlock = uint(offset.x) | (uint(offset.y) << 6u) | (uint(offset.z) << 12u);
+	for (uint i = 0u; i < count; i++) {
+		if ((CellLights(pt.cellLightsAddr).packedLights[cell.x + i].x & 0x3ffffu) != packedBlock) continue;
+#ifdef PT_BLOCK_LIGHT_BOUNDED_RANGE
+		PtLight light = directCandidate(cell, i, receiver);
+		return 1.0 - smoothstep(0.75, 1.0, distance(light.pos, receiver) / (light.level + 1.0));
+#else
+		return 1.0;
+#endif
+	}
+	return 0.0;
+}
+
+vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission, bool diffuseOnly, bool weighted, uint rng, bool primary, vec3 receiver) {
 	vec3 wo = -dir;
 	vec3 L = vec3(0);
 	vec3 origin = pos + ng * 0.002;
 	vec3 emission = s.emission;
-
-	vec3 emitterBlock = floor(pos - ng * 0.002);
 
 #ifdef PT_AMBIENT_LIGHT
 	L += s.albedo * (1.0 - s.metallic) * (1.0 - s.f0) * s.ao * pt_ambient_light();
@@ -35,6 +53,7 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 	}
 
 	if ((rrProfile & 1u) != 0u) return L + emission;
+	if (skipGridEmission) emission *= 1.0 - gridLightCoverage(receiver, floor(pos - ng * 0.002));
 	uvec4 cell = lightCell(pos);
 	uint count = min(cell.y, uint(PT_MAX_LIGHTS_PER_PIXEL));
 	if (primary && pt.currentDiAddr != uint64_t(0) && count > 8u) {
@@ -45,7 +64,6 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 	if (!sampleLights) {
 		for (uint i = 0u; i < count; i++) {
 			PtLight light = directCandidate(cell, i, pos);
-			if (skipGridEmission && all(equal(floor(light.pos), emitterBlock))) emission = vec3(0);
 			L += evaluateBlockLight(light, s, ng, pos, wo, diffuseOnly);
 		}
 		return L + emission;
@@ -55,24 +73,12 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 	vec2 selectedWeights = vec2(0);
 	uvec2 selected = uvec2(0);
 	uint budget = tracePass == PASS_RR_GATHER ? 8u : 16u;
-	if (skipGridEmission && count > budget) {
-		uvec3 offset = uvec3(emitterBlock - floor(pos / 16.0) * 16.0 + 16.0);
-		uint packedBlock = offset.x | (offset.y << 6u) | (offset.z << 12u);
-		for (uint i = 0u; i < count; i++) {
-			uint packedLight = CellLights(pt.cellLightsAddr).packedLights[cell.x + i].x;
-			if ((packedLight & 0x3ffffu) == packedBlock) {
-				emission = vec3(0);
-				break;
-			}
-		}
-	}
 	bool stratified = count > budget;
 	uint candidates = min(count, budget);
 	uint shift = stratified ? uint(randomLight(rng) * float(count)) : 0u;
 	for (uint i = 0u; i < candidates; i++) {
 		uint slot = stratified ? (i * count + shift) / budget : i;
 		PtLight light = directCandidate(cell, slot, pos);
-		if (skipGridEmission && !stratified && all(equal(floor(light.pos), emitterBlock))) emission = vec3(0);
 		vec3 toLight = light.pos - pos;
 		float distanceSquared = dot(toLight, toLight);
 		if (dot(ng, toLight) <= 0.0 || blockLightOutsideRange(light, distanceSquared)) continue;

@@ -27,7 +27,7 @@ vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, 
 			last = readSurface(wi, hit, lastNormal, material, dynamicSurface);
 
 			light = directLight(last, lastNormal, origin + wi * hit.t, wi, maxc(last.emission) > 0.0,
-				true, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, diffuseHash(rng), false);
+				true, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, diffuseHash(rng), false, origin);
 		} else {
 			bool previous = pt_indirectSky;
 			pt_indirectSky = true;
@@ -128,7 +128,7 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 		surface.ao = 1.0;
 	}
 	vec3 result = directLight(surface, ng, pos, direction, !dynamicSurface && maxc(surface.emission) > 0.0,
-		broadDiffuse, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false);
+		broadDiffuse, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false, origin);
 	vec3 bounce = vec3(0);
 	if (canReuse && trainCache) {
 		update.radianceCount = vec4(result, 1);
