@@ -35,8 +35,9 @@
   `.\gradlew.bat build`
   This builds both jars. Use `:fabric:build` or `:neoforge:build` for one.
 - For validated runtime tests, run the client of one loader:
-  `.\gradlew.bat :fabric:runClient "-Ppathtracer.validation=true"`
-  `.\gradlew.bat :neoforge:runClient "-Ppathtracer.validation=true"`
+  `.\gradlew.bat :fabric:runClient "-Ppathtracer.validation=true" "-Ppathtracer.noGrab=true"`
+  `.\gradlew.bat :neoforge:runClient "-Ppathtracer.validation=true" "-Ppathtracer.noGrab=true"`
+  **Always pass `-Ppathtracer.noGrab=true` in automated launches.** The user works on this PC, and without it the game takes the cursor and their mouse turns the camera. Leave it out only for manual play, since it disables mouse look.
   Always name the module, because plain `runClient` starts both clients.
   **Do NOT pass `--args`**, because it overrides other launch arguments including `--gameDir`.
   Add `"-Ppathtracer.world=<save folder>"` to load straight into a world.
@@ -48,6 +49,7 @@
       def dir = new File(System.getenv('ISO_PROFILE'))
       t.internalRunDir.set(dir)
       t.args '--gameDir', dir.absolutePath
+      t.jvmArgs '-Dpathtracer.noGrab=true'
       if (System.getenv('ISO_NOSODIUM')) t.jvmArgs '-Dfabric.debug.disableModIds=sodium'
     }
   }

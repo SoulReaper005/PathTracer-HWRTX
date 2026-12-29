@@ -31,6 +31,8 @@ loom {
 				environmentVariable 'VK_KHRONOS_VALIDATION_GPUAV_ENABLE', 'true'
 			}
 			if (project.findProperty('pathtracer.debug')) environmentVariable 'PATHTRACER_DEBUG', project.findProperty('pathtracer.debug').toString()
+			// Automated tests: never grab the mouse
+			if (project.findProperty('pathtracer.noGrab') == 'true') vmArg '-Dpathtracer.noGrab=true'
 			if (project.findProperty('pathtracer.profilePasses') == 'true') vmArg '-Dpathtracer.profilePasses=true'
 			if (project.findProperty('pathtracer.validation') == 'true') {
 				programArgs '--vulkanValidation'

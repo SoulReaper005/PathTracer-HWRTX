@@ -30,6 +30,7 @@ neoForge {
 				environment 'VK_KHRONOS_VALIDATION_GPUAV_ENABLE', 'true'
 			}
 			if (project.findProperty('pathtracer.debug')) environment 'PATHTRACER_DEBUG', project.findProperty('pathtracer.debug').toString()
+			if (project.findProperty('pathtracer.noGrab') == 'true') systemProperty 'pathtracer.noGrab', 'true'
 			if (project.findProperty('pathtracer.profilePasses') == 'true') systemProperty 'pathtracer.profilePasses', 'true'
 			if (project.findProperty('pathtracer.validation') == 'true') {
 				programArgument '--vulkanValidation'

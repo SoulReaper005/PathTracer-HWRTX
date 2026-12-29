@@ -145,6 +145,7 @@ The development client reloads modified shaders automatically.
 | --- | --- |
 | `"-Ppathtracer.world=New World"` | Open a local save |
 | `-Ppathtracer.validation=true` | Enable Vulkan validation layers from the Vulkan SDK |
+| `-Ppathtracer.noGrab=true` | Never grab the mouse, for automated tests. Disables mouse look |
 | `-Ppathtracer.gpuav=true` | Enable GPU-assisted validation |
 | `-Ppathtracer.profilePasses=true` | Enable per-pass GPU timing |
 | `-Ppathtracer.debug=nocompact` | Disable BLAS compaction for memory comparisons |
