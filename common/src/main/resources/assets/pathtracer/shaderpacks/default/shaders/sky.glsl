@@ -2,7 +2,7 @@ float sunHeightFade(vec3 d) { return smoothstep(-0.02, 0.12, d.y); }
 
 vec3 pt_sun_irradiance() {
 	vec3 d = normalize(pt.sunDir.xyz);
-	vec3 warm = mix(vec3(1.0, 0.55, 0.3), vec3(1.0, 0.97, 0.92), smoothstep(0.0, 0.35, d.y));
+	vec3 warm = mix(vec3(1.0, 0.55, 0.3), vec3(1.0, 0.93, 0.80), smoothstep(0.0, 0.35, d.y));
 	return warm * SUN_INTENSITY * sunHeightFade(d) * mix(mix(0.15, 0.045, pt.camPos.w), 1.0, pt.skyColor.w);
 }
 
@@ -28,6 +28,9 @@ vec3 pt_sky(vec3 dir) {
 	sky += pt_srgb_to_linear(pt.sunsetColor.rgb) * pt.sunsetColor.a * towardsSun;
 
 	sky *= mix(mix(0.82, 0.64, pt.camPos.w), 1.0, pt.skyColor.w);
+
+	// Minecraft's sky color is far more saturated than real skylight, which would tint gray surfaces blue by day.
+	if (pt_indirectSky) sky = mix(sky, vec3(pt_luminance(sky)), 0.5 * smoothstep(0.0, 0.35, sd.y));
 
 	if (!pt_indirectSky) {
 		vec4 sun = pt_sun_sprite(dir);

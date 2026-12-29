@@ -1,6 +1,6 @@
 // @group Lighting
 #define PT_SKY_LIGHT_PERCENT 200 // [100..300] Sky bounce brightness | Scales diffuse light from the sky and clouds, in percent.
-#define SUN_INTENSITY 3.0 // [0..20] Sun intensity | Brightness of direct sunlight.
+#define SUN_INTENSITY 6.0 // [0..20] Sun intensity | Brightness of direct sunlight.
 #define MOON_INTENSITY 0.08 // [0..1] Moon intensity | Brightness of direct moonlight.
 #define BLOCK_LIGHT_INTENSITY 4.0 // [0..40] Block light | Brightness of light from nearby blocks.
 #define EMISSION_INTENSITY 2.0 // [0..20] Emission | Brightness of emissive materials.
