@@ -13,6 +13,13 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class PackCompiler {
+	/**
+	 * Goes into the source text that the SPIR-V embeds. Raising it changes the keys of the mod's own caches and of the
+	 * driver's disk cache, without changing the generated code. Revision 1 drops binaries from the parallel compile race
+	 * described in TracePipelines.warmCompiler.
+	 */
+	private static final int COMPILED_REVISION = 1;
+
 	private PackCompiler() {}
 
 	public static byte[][] compile(ShaderPack pack, Map<String, String> userOptions) {
@@ -30,7 +37,8 @@ public final class PackCompiler {
 			if (!pack.entryPoints.containsKey(entry)) throw new ShaderCompiler.CompileException("pack.json: missing entry point \"" + entry + "\"");
 		}
 
-		String source = ShaderCompiler.expand(core(), "core/trace.comp", name -> include(pack, name));
+		String source = ShaderCompiler.expand(core(), "core/trace.comp", name -> include(pack, name))
+				+ "\n// compiled revision " + COMPILED_REVISION + "\n";
 		byte[][] modules = new byte[TraceLayout.PASS_COUNT][];
 
 		PassWorkers.run(pass -> {
