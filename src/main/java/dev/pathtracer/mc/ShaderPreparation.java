@@ -60,7 +60,7 @@ final class ShaderPreparation {
 	}
 
 	static Path shaderCache() {
-		return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve(".cache/pathtracer/shaders");
+		return Platform.INSTANCE.gameDir().resolve(".cache/pathtracer/shaders");
 	}
 
 	static PreparedShader compileOptions(ShaderPack pack, Map<String, String> options) {

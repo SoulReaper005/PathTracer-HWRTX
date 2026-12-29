@@ -9,7 +9,7 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"dev.pathtracer.mc.PathTracerClient"
+			"dev.pathtracer.fabric.PathTracerFabric"
 		],
 		"sodium:config_api_user": [
 			"dev.pathtracer.mc.compat.SodiumConfig"

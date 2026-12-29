@@ -4,7 +4,6 @@ import dev.pathtracer.core.render.DlssMode;
 import dev.pathtracer.mc.pack.ShaderPack;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +62,7 @@ public final class Config {
 	}
 
 	public static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("pathtracer.json");
+		return Platform.INSTANCE.configDir().resolve("pathtracer.json");
 	}
 
 	public static Config load() {

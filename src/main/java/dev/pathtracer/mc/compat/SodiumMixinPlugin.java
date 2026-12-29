@@ -1,6 +1,6 @@
 package dev.pathtracer.mc.compat;
 
-import net.fabricmc.loader.api.FabricLoader;
+import dev.pathtracer.mc.Platform;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class SodiumMixinPlugin implements IMixinConfigPlugin {
-	private final boolean sodiumLoaded = FabricLoader.getInstance().isModLoaded("sodium");
+	private final boolean sodiumLoaded = Platform.INSTANCE.isModLoaded("sodium");
 
 	@Override
 	public void onLoad(String mixinPackage) {}

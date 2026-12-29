@@ -407,7 +407,7 @@ public final class PathTracer {
 		anchorZ = (int) Math.floor(z / 512) * 512;
 	}
 
-	void warmStartupRenderer(Minecraft client) {
+	public void warmStartupRenderer(Minecraft client) {
 		if (client.level != null || !config.enabled || resourceReload || switchingPack) return;
 		if (state == State.UNINITIALIZED) {
 			prepareStartupShader();
@@ -450,7 +450,7 @@ public final class PathTracer {
 		return progress;
 	}
 
-	CompletableFuture<Void> reloadRenderResources(ResourceManager resources, Executor prepare,
+	public CompletableFuture<Void> reloadRenderResources(ResourceManager resources, Executor prepare,
 												 PreparableReloadListener.PreparationBarrier barrier, Executor apply) {
 		if (!config.enabled || state == State.UNSUPPORTED || PathTracerClient.isBlockedByOtherMods()) {
 			return barrier.wait(null).thenAccept(ignored -> {});
@@ -998,7 +998,7 @@ public final class PathTracer {
 	}
 
 	private void watchSources() {
-		if (state != State.ACTIVE || !net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()) return;
+		if (state != State.ACTIVE || !Platform.INSTANCE.isDevelopment()) return;
 		long now = System.nanoTime();
 		if (now - lastSourceCheck < 1_000_000_000L) return;
 		lastSourceCheck = now;
