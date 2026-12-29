@@ -62,6 +62,7 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	uint64_t currentWaterCloudAddr;
 	uint64_t previousWaterCloudAddr;
 	float cloudDriftDelta;
+	vec4 ambientLight;
 } pt;
 
 #define PT_FLAG_EMISSIVE 1

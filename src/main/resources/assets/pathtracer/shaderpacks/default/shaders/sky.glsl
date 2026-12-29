@@ -12,6 +12,7 @@ vec3 pt_moon_irradiance() {
 }
 
 vec3 pt_sky(vec3 dir) {
+	if (pt.params.z == 1.0) return pt_srgb_to_linear(pt.skyColor.rgb);
 	if (pt.sunDir.w <= 0.0) {
 
 		return pt_srgb_to_linear(pt.skyColor.rgb) * 0.05;

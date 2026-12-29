@@ -4,9 +4,11 @@
 #define MOON_INTENSITY 0.08 // [0..1] Moon intensity | Brightness of direct moonlight.
 #define BLOCK_LIGHT_INTENSITY 4.0 // [0..40] Block light | Brightness of light from nearby blocks.
 #define EMISSION_INTENSITY 2.0 // [0..20] Emission | Brightness of emissive materials.
+#define NETHER_AMBIENT 4.0 // [0..20] Nether ambient | Scales the ambient light Minecraft defines for the Nether. Set to zero to disable.
 #define FULLBRIGHT_INTENSITY 1.0 // [0..8] Fullbright | Brightness of fullbright layers such as glowing text.
 
 // @group Image
+#define NETHER_SHADOW_LIFT 1.0 // [0..3] Nether shadow lift | Brightens dark areas in the Nether before tone mapping. Set to zero to disable.
 #define PT_TONE_MAPPING true // [false true] ACES 2.0 tone mapping | Maps scene brightness to the SDR or HDR output range.
 #define EXPOSURE 1.0 // [0.05..8] Exposure | Adjusts scene exposure before tone mapping.
 #define CLOUD_BRIGHTNESS 1.1 // [0..4] Cloud brightness | Adjusts the brightness of clouds.

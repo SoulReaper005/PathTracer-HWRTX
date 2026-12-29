@@ -18,6 +18,7 @@ public final class FrameParams {
 	public float celestial;
 	public final Vector3f skyColor = new Vector3f();
 	public final Vector4f sunsetColor = new Vector4f();
+	public final Vector3f ambientLight = new Vector3f();
 	public float rainBrightness = 1;
 	public float thunder;
 	public final Vector4f sunUv = new Vector4f();

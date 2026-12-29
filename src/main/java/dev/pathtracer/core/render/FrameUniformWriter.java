@@ -15,6 +15,7 @@ final class FrameUniformWriter {
 		u.moonDir(f.moonDir.x, f.moonDir.y, f.moonDir.z, f.moonBrightness * f.celestial);
 		u.skyColor(f.skyColor.x, f.skyColor.y, f.skyColor.z, f.rainBrightness);
 		u.sunsetColor(f.sunsetColor.x, f.sunsetColor.y, f.sunsetColor.z, f.sunsetColor.w);
+		u.ambientLight(f.ambientLight.x, f.ambientLight.y, f.ambientLight.z, 0);
 		u.params(f.timeSeconds, index, f.dimension, f.starBrightness);
 		u.sunUv(f.sunUv.x, f.sunUv.y, f.sunUv.z, f.sunUv.w);
 		u.renderOptions(f.sunTexture, f.weather ? 1 : 0, f.diffuseRays, 1);

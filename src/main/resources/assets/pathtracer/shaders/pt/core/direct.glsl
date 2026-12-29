@@ -6,6 +6,9 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 
 	vec3 emitterBlock = floor(pos - ng * 0.002);
 
+#ifdef PT_AMBIENT_LIGHT
+	L += s.albedo * (1.0 - s.metallic) * (1.0 - s.f0) * s.ao * pt_ambient_light();
+#endif
 #ifdef PT_END_FLASH_LIGHT
 	if (pt.params.z == 2.0 && pt.endFlashSky.z > 0.0 && (rrProfile & 4u) == 0u) {
 		vec2 angle = radians(pt.endFlashSky.xy);

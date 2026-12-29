@@ -91,11 +91,20 @@ final class FrameCapture {
 
 		frame.rainBrightness = overworldSky ? sky.rainBrightness : 1;
 		frame.thunder = overworldSky ? level.getThunderLevel(1.0f) : 0;
-		boolean nether = level.dimension() == Level.NETHER && pack != null && pack.options.containsKey("PT_NETHER_FOG");
+		boolean nether = level.dimension() == Level.NETHER;
 
+		// Vanilla leaves skyColor untouched in the Nether, so it would still hold the Overworld's.
 		if (nether) {
 			var fogColor = cam.fogData.color;
 			frame.skyColor.set(fogColor.x, fogColor.y, fogColor.z);
+		}
+
+		var ambient = gameRenderer.gameRenderState().lightmapRenderState.ambientColor;
+
+		if (ambient != null) {
+			frame.ambientLight.set(ambient);
+		} else {
+			frame.ambientLight.zero();
 		}
 
 		boolean end = level.dimension() == Level.END && pack != null && pack.options.containsKey("PT_END_FOG");
