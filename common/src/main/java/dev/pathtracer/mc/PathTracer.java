@@ -368,7 +368,8 @@ public final class PathTracer {
 			timers.mark(cb, slot, 3);
 			prof.begin(pLights);
 			if (!DEBUG.contains("nolights"))
-				lights.update(camSX, camSY, camSZ, Math.min(radius, 32), level.getMinSectionY(), level.getMaxSectionY(), ax, ay, az);
+				lights.update(camSX, camSY, camSZ, Math.min(radius, 32), level.getMinSectionY(), level.getMaxSectionY(), ax, ay, az,
+						frame.dimension == 0 && frame.diffuseGi);
 			prof.end(pLights);
 			prof.begin(pLightUpload);
 			lights.upload(cb, ax, ay, az);

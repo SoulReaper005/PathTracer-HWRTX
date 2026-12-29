@@ -1,6 +1,7 @@
 package dev.pathtracer.mc.world;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
+import dev.pathtracer.core.render.LightGrid;
 import dev.pathtracer.core.world.SectionMeshData;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -37,6 +38,7 @@ public final class SectionMesher {
 	private static final int GRASS_OVERLAY = 1 << 24;
 	private static final Identifier GRASS_SIDE_OVERLAY = Identifier.withDefaultNamespace("block/grass_block_side_overlay");
 	private static final int FLAME = 1 << 25;
+	private static final int LAVA = 1 << 30;
 	private static final int NETHER_PORTAL = 1 << 31;
 	private static final int LAYERS = 3;
 
@@ -98,7 +100,7 @@ public final class SectionMesher {
 			int verticesBefore = emission > 0 ? vertexCount() : 0;
 			FluidState fluid = state.getFluidState();
 			if (!fluid.isEmpty()) {
-				int flags = fluid.is(FluidTags.WATER) ? WATER : 0;
+				int flags = fluid.is(FluidTags.WATER) ? WATER : fluid.is(FluidTags.LAVA) ? LAVA : 0;
 				fluidRenderer.tesselate(level, p, (layer, x, y, z, quad, color, brightness, lightCoords) -> {
 					int index = layerOf(layer);
 					putVertices(index, x, y, z, quad);
@@ -126,7 +128,7 @@ public final class SectionMesher {
 				lights.add(p.getY());
 				lights.add(p.getZ());
 				lights.add(emission);
-				lights.add(LightColors.of(state));
+				lights.add(LightColors.of(state) | (fluid.is(FluidTags.LAVA) ? LightGrid.LAVA_FLUID : 0));
 			}
 		}
 		return build(sx, sy, sz);

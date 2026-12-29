@@ -124,6 +124,7 @@ Boolean pairs create toggles, numeric ranges create sliders and lists create cyc
 
 - `PT_SKY_LIGHT_PERCENT` scales diffuse sky lighting. The default is 200.
 - `PT_TONE_MAPPING` enables the pack's output transform by default. The helper `pt_aces2_srgb` converts linear Rec.709 to encoded sRGB.
+- `PT_LAVA_BOUNCE` scales the light that diffuse rays pick up from lava in the Overworld. The default is 6. With diffuse GI enabled, Overworld lava is not in the light grid. Large lava lakes overflowed the grid cells, which left visible brightness edges on cave walls.
 - Define `PT_BLOCK_LIGHT_BOUNDED_RANGE` only if `pt_block_light` returns zero for distances greater than or equal to `level + 1`. This allows early distance culling.
 - Define `PT_AMBIENT_LIGHT` and implement `vec3 pt_ambient_light()` to add uniform linear ambient light to every surface. `pt.ambientLight.rgb` holds the sRGB ambient color Minecraft defines for the current dimension. In the Nether, `pt.skyColor.rgb` holds the fog color.
 

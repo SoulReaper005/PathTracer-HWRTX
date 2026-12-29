@@ -21,6 +21,8 @@ public final class LightGrid implements AutoCloseable {
 	private static final int CELL_LIGHT_BYTES = 8;
 
 	public static final int MAX_PER_CELL = 64;
+	/** Set above the color of lava fluid, so that {@link #update} can leave it to diffuse GI. */
+	public static final int LAVA_FLUID = 1 << 24;
 	private static final long MIN_REBUILD_NANOS = 250_000_000L;
 	private static final long LOCAL_REBUILD_NANOS = 25_000_000L;
 	private static final int UPLOAD_BYTES_PER_FRAME = 2 << 20;
@@ -74,6 +76,7 @@ public final class LightGrid implements AutoCloseable {
 	private int patchesSinceUpload;
 	private int patchX, patchY, patchZ, patchRadius;
 	private long patchOffset;
+	private boolean skipLava;
 	private int builtCamX = Integer.MIN_VALUE, builtCamY, builtCamZ, builtRadius, builtAnchorX, builtAnchorY, builtAnchorZ;
 
 	private final java.util.concurrent.atomic.AtomicReference<Grid> ready = new java.util.concurrent.atomic.AtomicReference<>();
@@ -146,9 +149,14 @@ public final class LightGrid implements AutoCloseable {
 		cancelUpload();
 	}
 
-	public void update(int camSX, int camSY, int camSZ, int radius, int minSectionY, int maxSectionY, int anchorX, int anchorY, int anchorZ) {
+	/**
+	 * With skipLava, lava fluid gets no grid lights and diffuse GI has to deliver its light. A lava lake has far more
+	 * blocks than a cell can hold. Neighboring cells then keep different ones, which shows as an edge between them.
+	 */
+	public void update(int camSX, int camSY, int camSZ, int radius, int minSectionY, int maxSectionY, int anchorX, int anchorY, int anchorZ,
+			boolean skipLava) {
 		boolean moved = camSX != builtCamX || camSY != builtCamY || camSZ != builtCamZ || radius != builtRadius
-				|| anchorX != builtAnchorX || anchorY != builtAnchorY || anchorZ != builtAnchorZ;
+				|| anchorX != builtAnchorX || anchorY != builtAnchorY || anchorZ != builtAnchorZ || skipLava != this.skipLava;
 		if (!moved && !dirty) return;
 		long now = System.nanoTime();
 		long interval = localDirty ? LOCAL_REBUILD_NANOS : MIN_REBUILD_NANOS;
@@ -165,13 +173,14 @@ public final class LightGrid implements AutoCloseable {
 		builtAnchorX = anchorX;
 		builtAnchorY = anchorY;
 		builtAnchorZ = anchorZ;
+		this.skipLava = skipLava;
 
 		List<int[]> snapshot = new ArrayList<>(bySection.values());
 		int epoch = worldEpoch;
 		int revision = lightRevision;
 		worker.execute(() -> {
 			try {
-				Grid g = build(snapshot, camSX, camSZ, radius, minSectionY, maxSectionY, anchorX, anchorY, anchorZ, epoch, revision);
+				Grid g = build(snapshot, camSX, camSZ, radius, minSectionY, maxSectionY, anchorX, anchorY, anchorZ, epoch, revision, skipLava);
 				Grid superseded = ready.getAndSet(g);
 				if (superseded != null) superseded.free();
 				if (epoch != worldEpoch && ready.compareAndSet(g, null)) g.free();
@@ -184,7 +193,7 @@ public final class LightGrid implements AutoCloseable {
 	}
 
 	private static Grid build(List<int[]> sections, int camSX, int camSZ, int radius, int minSectionY, int maxSectionY,
-			int anchorX, int anchorY, int anchorZ, int epoch, int revision) {
+			int anchorX, int anchorY, int anchorZ, int epoch, int revision, boolean skipLava) {
 		int originX = camSX - radius, originZ = camSZ - radius, originY = minSectionY;
 		int dimX = radius * 2 + 1, dimZ = dimX, dimY = Math.max(1, maxSectionY - minSectionY + 1);
 		int cellCount = dimX * dimY * dimZ;
@@ -195,11 +204,12 @@ public final class LightGrid implements AutoCloseable {
 		for (int[] section : sections) {
 			n += section.length / 5;
 			for (int i = 0; i < section.length; i += 5) {
+				if (skipLava && (section[i + 4] & LAVA_FLUID) != 0) continue;
 				int x = section[i] - originX * 16;
 				int y = section[i + 1] - originY * 16;
 				int z = section[i + 2] - originZ * 16;
 				int level = section[i + 3];
-				int color = section[i + 4];
+				int color = section[i + 4] & 0xFFFFFF;
 				int radiusBlocks = level + 1;
 				int range = 2 * radiusBlocks;
 				for (int cz = Math.max(0, (z - radiusBlocks) >> 4); cz <= Math.min(dimZ - 1, (z + radiusBlocks) >> 4); cz++) {
@@ -308,7 +318,7 @@ public final class LightGrid implements AutoCloseable {
 		}
 
 		Grid patch = build(sections, patchX, patchZ, radius, patchY - radius, patchY + radius,
-				current.anchorX, current.anchorY, current.anchorZ, worldEpoch, localRevision);
+				current.anchorX, current.anchorY, current.anchorZ, worldEpoch, localRevision, skipLava);
 		try {
 			if (patchOffset + patch.lights.remaining() > gridBuffer.size) return;
 

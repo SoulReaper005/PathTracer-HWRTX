@@ -1,3 +1,8 @@
+float lavaBounce(Hit h) {
+	bool lava = pt.params.z == 0.0 && section(h.entry).packedUV != 0u && (hitInfo(h).y & TERRAIN_LAVA) != 0u;
+	return lava ? PT_LAVA_BOUNCE : 1.0;
+}
+
 vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, int steps) {
 	vec3 radiance = vec3(0);
 	vec3 throughput = vec3(1);
@@ -25,6 +30,7 @@ vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, 
 			bool dynamicSurface;
 			continuePath = true;
 			last = readSurface(wi, hit, lastNormal, material, dynamicSurface);
+			last.emission *= lavaBounce(hit);
 
 			light = directLight(last, lastNormal, origin + wi * hit.t, wi, maxc(last.emission) > 0.0,
 				true, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, diffuseHash(rng), false, origin);
@@ -68,6 +74,7 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 	uint material;
 	bool dynamicSurface;
 	PtSurface surface = readSurface(direction, h, ng, material, dynamicSurface);
+	surface.emission *= lavaBounce(h);
 	vec3 pos = origin + direction * h.t;
 	bool broadDiffuse = !dynamicSurface && surface.roughness >= 0.45 && surface.metallic <= 0.1
 		&& maxc(surface.f0) <= 0.1 && maxc(surface.emission) <= 0.0;

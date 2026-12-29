@@ -8,6 +8,11 @@
 const float ptSkyLightScale = 0.01 * float(PT_SKY_LIGHT_PERCENT);
 const bool ptToneMapping = bool(PT_TONE_MAPPING);
 
+// The light grid leaves out Overworld lava, so diffuse rays alone carry its light. This scales what they pick up.
+#ifndef PT_LAVA_BOUNCE
+#define PT_LAVA_BOUNCE 6.0
+#endif
+
 #ifndef PT_MAX_LIGHTS_PER_PIXEL
 #define PT_MAX_LIGHTS_PER_PIXEL 64
 #endif
@@ -27,6 +32,7 @@ const bool ptToneMapping = bool(PT_TONE_MAPPING);
 #define MATERIAL_TINTED_GLASS (1u << 22)
 #define MATERIAL_STAINED_GLASS (1u << 23)
 #define TERRAIN_GRASS_OVERLAY (1u << 24)
+#define TERRAIN_LAVA (1u << 30)
 #define MATERIAL_NETHER_PORTAL (1u << 31)
 #define OVERLAY_EPS 0.02
 
