@@ -11,7 +11,6 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -246,7 +245,7 @@ public final class WorldTracker implements AutoCloseable {
 				continue;
 			}
 			profile.begin(snapshot);
-			RenderSectionRegion region = snapshots.region(level, sx, sy, sz);
+			MeshRegion region = snapshots.region(level, sx, sy, sz);
 			profile.end(snapshot);
 			int epoch = mesherEpoch, submittedWorld = worldEpoch;
 			inFlight.incrementAndGet();

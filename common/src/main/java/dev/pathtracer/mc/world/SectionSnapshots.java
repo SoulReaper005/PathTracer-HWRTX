@@ -13,7 +13,7 @@ final class SectionSnapshots {
 	private long reused;
 	private long created;
 
-	RenderSectionRegion region(ClientLevel level, int sx, int sy, int sz) {
+	MeshRegion region(ClientLevel level, int sx, int sy, int sz) {
 		SectionCopy[] sections = new SectionCopy[27];
 		int index = 0;
 		for (int z = sz - 1; z <= sz + 1; z++) {
@@ -24,7 +24,8 @@ final class SectionSnapshots {
 			}
 		}
 
-		return new RenderSectionRegion(level, sx - 1, sy - 1, sz - 1, sections);
+		var region = new RenderSectionRegion(level, sx - 1, sy - 1, sz - 1, sections);
+		return MeshRegion.Factory.INSTANCE.create(level, sx, sy, sz, region);
 	}
 
 	private SectionCopy copy(ClientLevel level, int x, int y, int z) {

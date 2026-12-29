@@ -6,31 +6,24 @@ import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.CardinalLighting;
-import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.TintedGlassBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.tags.FluidTags;
-import org.jspecify.annotations.Nullable;
 import org.joml.Vector3fc;
 import org.lwjgl.system.MemoryUtil;
 
@@ -87,7 +80,7 @@ public final class SectionMesher {
 		return 0;
 	}
 
-	public SectionMeshData mesh(int sx, int sy, int sz, RenderSectionRegion region) {
+	public SectionMeshData mesh(int sx, int sy, int sz, MeshRegion level) {
 		for (int i = 0; i < LAYERS; i++) {
 			pos[i].clear();
 			uv[i].clear();
@@ -96,11 +89,10 @@ public final class SectionMesher {
 		lights.clear();
 		grassOverlayUvs.clear();
 
-		BlockAndTintGetter level = new UnshadedRegion(region);
 		BlockPos min = SectionPos.of(sx, sy, sz).origin();
 		BlockPos max = min.offset(15, 15, 15);
 		for (BlockPos p : BlockPos.betweenClosed(min, max)) {
-			BlockState state = region.getBlockState(p);
+			BlockState state = level.getBlockState(p);
 			if (state.isAir()) continue;
 			int emission = state.getLightEmission();
 			int verticesBefore = emission > 0 ? vertexCount() : 0;
@@ -239,18 +231,5 @@ public final class SectionMesher {
 		}
 
 		return new SectionMeshData(sx, sy, sz, total, counts[0], counts[0] + counts[1], buf, lightArr);
-	}
-
-	private record UnshadedRegion(RenderSectionRegion region) implements BlockAndTintGetter {
-		private static final CardinalLighting FLAT = new CardinalLighting(1, 1, 1, 1, 1, 1);
-
-		@Override public CardinalLighting cardinalLighting() { return FLAT; }
-		@Override public int getBlockTint(BlockPos pos, ColorResolver color) { return region.getBlockTint(pos, color); }
-		@Override public LevelLightEngine getLightEngine() { return region.getLightEngine(); }
-		@Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) { return region.getBlockEntity(pos); }
-		@Override public BlockState getBlockState(BlockPos pos) { return region.getBlockState(pos); }
-		@Override public FluidState getFluidState(BlockPos pos) { return region.getFluidState(pos); }
-		@Override public int getHeight() { return region.getHeight(); }
-		@Override public int getMinY() { return region.getMinY(); }
 	}
 }
