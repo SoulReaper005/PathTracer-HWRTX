@@ -1,13 +1,13 @@
 # Local verification
 
-For live tests, install the separately built Agent Bridge JAR in the test profile’s `mods` directory. The regular client does not load it automatically.
+The live tools below have only been used with the Fabric client, not with NeoForge. For live tests, install the separately built Agent Bridge JAR in the test profile’s `mods` directory. The regular client does not load it automatically.
 
 Run from the project root using Python 3.10+. Build checks require the Gradle cache. Image commands also need NumPy and OpenCV. Use `python tools/test_workflow.py` for helper tests.
 
 | Command | Scope |
 |---|---|
 | `python tools/workflow.py status` | Working trees, source fingerprint and latest local summaries |
-| `python tools/workflow.py check builtin` | Offline Gradle build and built-in shader compilation |
+| `python tools/workflow.py check builtin` | Offline Gradle build of both loader JARs and built-in shader compilation |
 | `python tools/workflow.py check volt` | Build VOLT ZIP and compile that archive |
 | `python tools/workflow.py check all` | Both checks, stopping on failure |
 | `python tools/workflow.py frames FOLDER PREFIX_A PREFIX_B --count 8` | Compare existing numbered PNGs starting at `PREFIX_A-0.png` |
@@ -21,7 +21,7 @@ Frame uniforms use the scalar-layout `PtFrameUBO` declaration in `shaders/pt/api
 
 The compute entry point in `shaders/core/trace.comp` includes the internal modules under `shaders/pt/core/` in dependency order. The `pt/` prefix resolves from the mod classpath. Pack includes such as `shaders/atmosphere/fog.glsl` resolve from the root of the pack. The development source watcher follows the same include graph as the compiler.
 
-Full build logs and last JSON reports stay in ignored `.local/checks/` across Gradle clean. The source fingerprint covers mod sources, build scripts and VOLT shader inputs. It cannot certify the running client, installed ZIP, driver or world. Check the loaded versions before reusing a result. A successful build does not install or publish artifacts. The local VOLT destination is `run/shaderpacks/`.
+Full build logs and last JSON reports stay in ignored `.local/checks/` across Gradle clean. The source fingerprint covers the `common`, `fabric` and `neoforge` sources, build scripts and VOLT shader inputs. It cannot certify the running client, installed ZIP, driver or world. Check the loaded versions before reusing a result. A successful build does not install or publish artifacts. The local VOLT destination is `run/shaderpacks/` for the Fabric client and `neoforge/run/shaderpacks/` for the NeoForge client.
 
 ## Live comparison
 

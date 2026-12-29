@@ -1,6 +1,6 @@
 # LuxelWave
 
-Client-side Fabric mod for Minecraft Java Edition 26.4.1. The renderer uses Vulkan ray queries for primary visibility, shadows, diffuse global illumination and reflections.
+Client-side mod for Minecraft Java Edition 26.4.1, available for Fabric and NeoForge. The renderer uses Vulkan ray queries for primary visibility, shadows, diffuse global illumination and reflections.
 
 [LuxelWave releases](https://github.com/andrey231/PathTracer/releases) · [VOLT screenshots](https://github.com/andrey231/VOLT#screenshots)
 
@@ -12,15 +12,26 @@ Client-side Fabric mod for Minecraft Java Edition 26.4.1. The renderer uses Vulk
 | Minecraft | Java Edition 26.4.1, Vulkan backend |
 | Java | JDK 25 |
 | Fabric | Loader 0.20.1, Fabric API 0.170.1+26.4.1 |
+| NeoForge | 26.4.1.7-beta |
+| Sodium (optional) | 0.9.4 for the same loader |
 
 The renderer requires an NVIDIA GPU with Vulkan acceleration structure and ray query support. Installing Iris disables tracing. HDR output requires an scRGB-capable display configuration.
 
 ## Installation
 
-1. Install Fabric Loader and Fabric API for Minecraft 26.4.1.
-2. Place the LuxelWave JAR in the client profile's `mods/` directory. When upgrading from Path Tracer, remove the old JAR first. Both versions use the Fabric ID `pathtracer` and share the same settings.
+Each loader has its own JAR. Install only the one that matches your profile.
+
+| Loader | Install first | LuxelWave JAR |
+| --- | --- | --- |
+| Fabric | Fabric Loader and Fabric API for Minecraft 26.4.1 | `LuxelWave-fabric-<version>.jar` |
+| NeoForge | NeoForge 26.4.1.7-beta or later for Minecraft 26.4.1 | `LuxelWave-neoforge-<version>.jar` |
+
+1. Install the loader from the table. For NeoForge, run the [NeoForge installer](https://neoforged.net/), choose **Install client** and select the new NeoForge profile in the launcher. Fabric API is not needed there.
+2. Place the matching LuxelWave JAR in the client profile's `mods/` directory. When upgrading from Path Tracer or an older LuxelWave, remove the old JAR first. All versions use the mod ID `pathtracer` and share the same settings.
 3. Select Vulkan as the graphics backend or pass `--graphicsBackend vulkan` as a game argument.
 4. Start the client. Initial resource loading includes shader compilation and GPU resource allocation.
+
+Sodium is optional on both loaders. With it installed, the LuxelWave options appear in Sodium's video settings.
 
 The mod includes a default shader pack. To install [VOLT](https://github.com/andrey231/VOLT) or another Pack API v1 implementation, place its ZIP or directory in `shaderpacks/`. Select the pack under **Options → Shader Packs** and confirm with **Done**.
 
@@ -41,10 +52,23 @@ Run the following commands from the repository root with JDK 25. Minecraft suppl
 .\gradlew.bat build
 .\gradlew.bat vkProbe
 .\gradlew.bat packCheck
-.\gradlew.bat runClient
+.\gradlew.bat :fabric:runClient
+.\gradlew.bat :neoforge:runClient
 ```
 
-The client JAR is written to `fabric/build/libs/`. The VOLT submodule is optional for a mod-only build. To build both artifacts and generate SHA-256 checksums in `build/public/`, install Python 3 and run the following commands.
+Name the module when you start a client. Plain `runClient` starts both loaders at once. The Fabric client uses `run/` as its game directory and includes Sodium. The NeoForge client uses `neoforge/run/`. To test Sodium there, place its NeoForge JAR in `neoforge/run/mods/`.
+
+`build` writes one client JAR per loader.
+
+| Module | Contents | Output |
+| --- | --- | --- |
+| `common/` | Renderer, shaders, game integration, shared Mixins and optional Sodium support. Compiled against unmodified Minecraft, without loader APIs | None, compiled into both JARs |
+| `fabric/` | Fabric entry point and metadata, `vkProbe` and `packCheck` | `fabric/build/libs/LuxelWave-fabric-<version>.jar` |
+| `neoforge/` | NeoForge entry point, metadata and one NeoForge-only Mixin | `neoforge/build/libs/LuxelWave-neoforge-<version>.jar` |
+
+Code in `common/` reaches the loader through the `dev.pathtracer.mc.Platform` interface, which each loader module implements.
+
+The VOLT submodule is optional for a mod-only build. To build both JARs and VOLT, package a ZIP for each loader and generate SHA-256 checksums in `build/public/`, install Python 3.11 or later and run the following commands.
 
 ```powershell
 git submodule update --init --recursive
@@ -117,7 +141,7 @@ The renderer integrates 32 logarithmic slices over 127 blocks per 12 × 12 pixel
 
 The development client reloads modified shaders automatically.
 
-| Gradle argument for `runClient` | Function |
+| Gradle argument for `:fabric:runClient` or `:neoforge:runClient` | Function |
 | --- | --- |
 | `"-Ppathtracer.world=New World"` | Open a local save |
 | `-Ppathtracer.validation=true` | Enable Vulkan validation layers from the Vulkan SDK |
