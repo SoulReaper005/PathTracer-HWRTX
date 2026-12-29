@@ -30,7 +30,7 @@ F7 toggles tracing. F8 reloads the pack. Reduce render distance and GI bounces t
 
 ## Credits and distribution
 
-[LuxelWave source code](https://github.com/andrey231/PathTracer) and [VOLT source code](https://github.com/andrey231/VOLT) are available under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). The license is included in the mod JAR at `META-INF/LICENSE` and in the shader pack ZIP at `LICENSE`.
+The source code of this version of [LuxelWave](https://github.com/SoulReaper005/PathTracer-HWRTX) and [VOLT](https://github.com/SoulReaper005/VOLT) is available under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Both are modified versions of the original [LuxelWave](https://github.com/andrey231/PathTracer) and [VOLT](https://github.com/andrey231/VOLT) by andrey231. The license is included in the mod JAR at `META-INF/LICENSE` and in the shader pack ZIP at `LICENSE`.
 
 ACES 2.0 output LUTs baked using OpenColorIO 2.5.1 and the CG configuration v4.0.0. NVIDIA NGX components are loaded from the installed driver where available. No game files, reference footage, NVIDIA binaries, Fabric dependencies or NeoForge files are included.
 
