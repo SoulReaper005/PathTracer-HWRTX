@@ -130,7 +130,7 @@ final class TraceDescriptors implements AutoCloseable {
 	}
 
 	void update(int slot, long tlas, FrameParams frame, LongList textures, Img output, Img preciseOutput,
-			VolumeTexture aces, VolumeTexture hdr, VolumeTexture cloudShapes, NgxRayReconstruction rr) {
+			VolumeTexture aces, VolumeTexture hdr, CloudAtlas clouds, NgxRayReconstruction rr) {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			long set = sets[slot];
 			var writes = VkWriteDescriptorSet.calloc(BINDINGS.length, stack);
@@ -157,7 +157,8 @@ final class TraceDescriptors implements AutoCloseable {
 			}
 
 			image(stack, writes, set, ACES_LUT, aces.view(), aces.sampler);
-			image(stack, writes, set, CLOUD_SHAPES, cloudShapes.view(), cloudShapes.sampler);
+			image(stack, writes, set, CLOUD_SHAPES, clouds.near.view(), clouds.near.sampler);
+			image(stack, writes, set, CLOUD_DISTANT, clouds.distant.view(), clouds.distant.sampler);
 			image(stack, writes, set, HDR_LUT, hdr.view(), hdr.sampler);
 			image(stack, writes, set, PRECISE_OUTPUT, preciseOutput.view, VK_NULL_HANDLE);
 

@@ -46,6 +46,10 @@ def check_neoforge(archive):
         raise ValueError("Missing NeoForge mixin config")
 
 
+# The only library the jars may bundle, at the path where each loader looks for it
+xz = f"xz-{props['xz_version']}.jar"
+libraries = {"fabric": f"META-INF/jars/{xz}", "neoforge": f"META-INF/jarjar/{xz}"}
+
 # Files that only this loader's jar contains, and the check for its metadata
 loaders = {
     "fabric": ({"fabric.mod.json", "dev/pathtracer/fabric/PathTracerFabric.class"}, check_fabric),
@@ -62,7 +66,8 @@ def check(path, required, prefixes, loader=None):
         for name in names:
             if name.endswith("/"):
                 continue
-            if ".." in name.split("/") or not name.startswith(prefixes) or name.endswith((".dll", ".exe", ".jar", ".so")):
+            if ".." in name.split("/") or not name.startswith(prefixes) or (
+                    name.endswith((".dll", ".exe", ".jar", ".so")) and name != libraries.get(loader)):
                 raise ValueError(f"Unexpected release file {name}")
         license_entry = "META-INF/LICENSE" if loader else "LICENSE"
         if archive.read(license_entry) != (root / "LICENSE").read_bytes():
@@ -88,7 +93,7 @@ def main():
         files = loaders[loader][0]
         check(jar, {"pathtracer.mixins.json", "pathtracer.sodium.mixins.json",
                     "META-INF/services/dev.pathtracer.mc.Platform", "META-INF/RELEASE.md",
-                    "assets/pathtracer/shaders/core/trace.comp", *files},
+                    "assets/pathtracer/shaders/core/trace.comp", libraries[loader], *files},
               ("META-INF/", "pathtracer.mixins.json", "pathtracer.sodium.mixins.json", "assets/pathtracer/",
                "dev/pathtracer/core/", "dev/pathtracer/mc/", f"dev/pathtracer/{loader}/", *files), loader)
     shaders = {p.relative_to(root / "VOLT").as_posix() for p in (root / "VOLT/shaders").rglob("*.glsl")}

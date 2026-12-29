@@ -7,6 +7,8 @@ import dev.pathtracer.core.vk.Vk;
 import dev.pathtracer.core.vk.VkCtx;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.util.vma.Vma;
+import org.lwjgl.util.vma.VmaAllocationInfo;
 import org.lwjgl.vulkan.VkBufferImageCopy;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkSamplerCreateInfo;
@@ -76,7 +78,7 @@ final class VolumeTexture implements AutoCloseable {
 		}
 	}
 
-	void replaceCloud(VkCommandBuffer cb, int slot, byte[] data) {
+	void replaceTile(VkCommandBuffer cb, int slot, int width, int height, byte[] data) {
 		Buf tile = Buf.staging(ctx, data.length);
 		MemoryUtil.memByteBuffer(tile.mapped, data.length).put(data);
 		Vk.barrier(cb, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
@@ -85,8 +87,8 @@ final class VolumeTexture implements AutoCloseable {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			var copy = VkBufferImageCopy.calloc(1, stack);
 			copy.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-			copy.imageOffset().set(slot % 8 * CloudAtlas.SIZE, slot / 8 * CloudAtlas.HEIGHT, 0);
-			copy.imageExtent().set(CloudAtlas.SIZE, CloudAtlas.HEIGHT, depth);
+			copy.imageOffset().set(slot % 8 * width, slot / 8 * height, 0);
+			copy.imageExtent().set(width, height, depth);
 			vkCmdCopyBufferToImage(cb, tile.handle, image.image, VK_IMAGE_LAYOUT_GENERAL, copy);
 		}
 
@@ -96,6 +98,14 @@ final class VolumeTexture implements AutoCloseable {
 	}
 
 	boolean needsUpload() { return staging != null; }
+
+	long allocatedBytes() {
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			var info = VmaAllocationInfo.calloc(stack);
+			Vma.vmaGetAllocationInfo(ctx.vma, image.allocation, info);
+			return info.size();
+		}
+	}
 
 	long view() {
 		return image.view;

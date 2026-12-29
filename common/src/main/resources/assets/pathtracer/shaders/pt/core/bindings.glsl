@@ -3,8 +3,10 @@ layout(set = 0, binding = 1, rgba8) uniform writeonly image2D pt_output;
 layout(set = 0, binding = 2) uniform sampler2D pt_atlas_albedo;
 layout(set = 0, binding = 3) uniform sampler2D pt_atlas_normal;
 layout(set = 0, binding = 4) uniform sampler2D pt_atlas_specular;
-#define PT_CLOUD_VOLUME_API 2
+#define PT_CLOUD_VOLUME_API 3
+// Both hold 8 x 8 tiles in xy. Tile sizes follow from the texture sizes.
 layout(set = 0, binding = 20) uniform sampler3D pt_cloud_shapes;
+layout(set = 0, binding = 23) uniform sampler3D pt_cloud_distant;
 layout(set = 0, binding = 6) uniform sampler2D pt_clouds;
 layout(set = 0, binding = 19) uniform sampler2D pt_caustics;
 layout(set = 0, binding = 7) uniform sampler2D pt_textures[];

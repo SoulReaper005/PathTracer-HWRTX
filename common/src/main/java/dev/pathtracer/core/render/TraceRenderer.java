@@ -110,12 +110,12 @@ public final class TraceRenderer implements AutoCloseable {
 		cloudShapes.reload();
 	}
 
-	public boolean needsLutUpload() { return acesLut.needsUpload() || hdrLut.needsUpload() || cloudShapes.texture.needsUpload(); }
+	public boolean needsLutUpload() { return acesLut.needsUpload() || hdrLut.needsUpload() || cloudShapes.needsUpload(); }
 
 	public void uploadLut(VkCommandBuffer cb) {
 		acesLut.upload(cb);
 		hdrLut.upload(cb);
-		cloudShapes.texture.upload(cb);
+		cloudShapes.upload(cb);
 	}
 
 	private boolean resetPresentation;
@@ -267,7 +267,7 @@ public final class TraceRenderer implements AutoCloseable {
 			u.frameIndex(frameIndex);
 		}
 
-		descriptors.update(slot, tlas, f, textureViews, output, preciseOutput, acesLut, hdrLut, cloudShapes.texture, useRr ? rr : null);
+		descriptors.update(slot, tlas, f, textureViews, output, preciseOutput, acesLut, hdrLut, cloudShapes, useRr ? rr : null);
 
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			descriptors.bind(cb, stack, slot);

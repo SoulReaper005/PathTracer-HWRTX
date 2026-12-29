@@ -11,55 +11,50 @@ import org.lwjgl.vulkan.VkFormatProperties;
 import org.lwjgl.vulkan.VkImageFormatProperties;
 import org.lwjgl.vulkan.VkPhysicalDeviceFeatures;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.zip.GZIPInputStream;
+import java.util.stream.IntStream;
 
 import static org.lwjgl.vulkan.VK13.*;
 
 final class CloudAtlas implements AutoCloseable {
 	private static final int MAP_BYTES = 8 + CloudPool.SIDE * CloudPool.SIDE * 4;
-	static final int SIZE = 384;
-	static final int HEIGHT = 216;
-	private static final int TILE_BYTES = SIZE * HEIGHT * SIZE / 2;
 	private final CloudPool pool = new CloudPool();
+	private final CloudTiles tiles = new CloudTiles();
 	private final Buf[] maps = new Buf[FrameRing.SLOTS];
-	private final Map<Integer, CompletableFuture<byte[]>> loads = new HashMap<>();
-	private final Path directory = Path.of(System.getProperty("pathtracer.cloudShapes", "cloud-shapes"));
+	private final Map<Integer, CompletableFuture<CloudTiles.Tile>> loads = new HashMap<>();
 	private int refreshSlot = CloudPool.SLOTS;
 	private final boolean compressed;
-	final VolumeTexture texture;
+	final VolumeTexture near;
+	final VolumeTexture distant;
 
 	CloudAtlas(VkCtx ctx, FrameRing ring) {
-		compressed = supportsBc4(ctx);
-		int format = compressed ? VK_FORMAT_BC4_UNORM_BLOCK : VK_FORMAT_R8_UNORM;
-		int rows = compressed ? HEIGHT / 4 : HEIGHT;
-		int pitch = compressed ? SIZE * 2 : SIZE;
-		int bytes = CloudPool.SLOTS * rows * pitch * SIZE;
-		texture = new VolumeTexture(ctx, ring, bytes, SIZE * 8, HEIGHT * 8, SIZE, format);
+		compressed = supportsBc4(ctx, CloudTiles.NEAR);
+		near = createPool(ctx, ring, CloudTiles.NEAR);
 
 		try {
-			ByteBuffer data = texture.stagingBuffer(bytes);
+			distant = createPool(ctx, ring, CloudTiles.DISTANT);
+		} catch (RuntimeException | Error failure) {
+			near.close();
+			throw failure;
+		}
 
-			for (int slot = 0; slot < CloudPool.SLOTS; slot++) {
-				byte[] tile = read(pool.shape(slot));
-
-				for (int z = 0; z < SIZE; z++) {
-					for (int y = 0; y < rows; y++) {
-						int row = (z * 8 + slot / 8) * rows + y;
-						data.put((row * 8 + slot % 8) * pitch, tile, (z * rows + y) * pitch, pitch);
-					}
-				}
-			}
-
-			PathTracerClient.LOGGER.info("Cloud pool: 64 slots, {} MiB payload, {}", bytes >> 20, compressed ? "BC4" : "R8");
+		try {
+			long started = System.nanoTime();
+			ByteBuffer nearData = near.stagingBuffer(poolBytes(CloudTiles.NEAR));
+			ByteBuffer distantData = distant.stagingBuffer(poolBytes(CloudTiles.DISTANT));
+			// Each slot writes its own rows, so the tiles can be decoded and copied in parallel.
+			IntStream.range(0, CloudPool.SLOTS).parallel().forEach(slot -> {
+				var tile = read(pool.shape(slot));
+				copyTile(nearData, CloudTiles.NEAR, slot, tile.near());
+				copyTile(distantData, CloudTiles.DISTANT, slot, tile.distant());
+			});
+			PathTracerClient.LOGGER.info("Cloud pool: 64 slots, {} MiB of VRAM, {}, loaded in {} ms",
+					(near.allocatedBytes() + distant.allocatedBytes()) >> 20, compressed ? "BC4" : "R8",
+					(System.nanoTime() - started) / 1_000_000);
 
 			for (int i = 0; i < maps.length; i++) {
 				maps[i] = Buf.dynamic(ctx, MAP_BYTES, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
@@ -70,7 +65,28 @@ final class CloudAtlas implements AutoCloseable {
 		}
 	}
 
-	private static boolean supportsBc4(VkCtx ctx) {
+	private VolumeTexture createPool(VkCtx ctx, FrameRing ring, CloudTiles.Dims dims) {
+		return new VolumeTexture(ctx, ring, poolBytes(dims), dims.size() * 8, dims.height() * 8, dims.size(),
+				compressed ? VK_FORMAT_BC4_UNORM_BLOCK : VK_FORMAT_R8_UNORM);
+	}
+
+	private int poolBytes(CloudTiles.Dims dims) {
+		return CloudPool.SLOTS * dims.blockBytes() * (compressed ? 1 : 2);
+	}
+
+	private void copyTile(ByteBuffer data, CloudTiles.Dims dims, int slot, byte[] tile) {
+		int rows = compressed ? dims.height() / 4 : dims.height();
+		int pitch = compressed ? dims.size() * 2 : dims.size();
+
+		for (int z = 0; z < dims.size(); z++) {
+			for (int y = 0; y < rows; y++) {
+				int row = (z * 8 + slot / 8) * rows + y;
+				data.put((row * 8 + slot % 8) * pitch, tile, (z * rows + y) * pitch, pitch);
+			}
+		}
+	}
+
+	private static boolean supportsBc4(VkCtx ctx, CloudTiles.Dims dims) {
 		if (Boolean.getBoolean("luxelwave.disableCloudBC4")) return false;
 
 		try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -85,7 +101,7 @@ final class CloudAtlas implements AutoCloseable {
 			var info = VkImageFormatProperties.malloc(stack);
 			return vkGetPhysicalDeviceImageFormatProperties(ctx.physicalDevice, VK_FORMAT_BC4_UNORM_BLOCK, VK_IMAGE_TYPE_3D,
 					VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0, info) == VK_SUCCESS
-					&& info.maxExtent().width() >= SIZE * 8 && info.maxExtent().height() >= HEIGHT * 8 && info.maxExtent().depth() >= SIZE;
+					&& info.maxExtent().width() >= dims.size() * 8 && info.maxExtent().height() >= dims.height() * 8 && info.maxExtent().depth() >= dims.size();
 		}
 	}
 
@@ -105,7 +121,7 @@ final class CloudAtlas implements AutoCloseable {
 		if (!load.isDone()) return;
 
 		try {
-			texture.replaceCloud(cb, refreshSlot, load.join());
+			replace(cb, refreshSlot, load.join());
 		} catch (CompletionException e) {
 			PathTracerClient.LOGGER.warn("Could not reload cloud slot {}", refreshSlot, e);
 		}
@@ -113,44 +129,26 @@ final class CloudAtlas implements AutoCloseable {
 		loads.remove(refreshSlot++);
 	}
 
-	private byte[] readTile(int id) {
-		Path file = directory.resolve(id + ".bc4.gz");
-
-		if (Files.isRegularFile(file)) {
-			try (var gzip = new GZIPInputStream(Files.newInputStream(file))) {
-				byte[] data = gzip.readNBytes(TILE_BYTES + 1);
-				if (data.length != TILE_BYTES) throw new IOException("Invalid cloud tile size");
-
-				return data;
-			} catch (IOException e) {
-				PathTracerClient.LOGGER.warn("Cannot load {}, using bundled cloud", file, e);
-			}
-		}
-
-		return VolumeTexture.read("/assets/pathtracer/luts/clouds/" + id + ".bc4.gz", TILE_BYTES);
+	private void replace(VkCommandBuffer cb, int slot, CloudTiles.Tile tile) {
+		near.replaceTile(cb, slot, CloudTiles.NEAR.size(), CloudTiles.NEAR.height(), tile.near());
+		distant.replaceTile(cb, slot, CloudTiles.DISTANT.size(), CloudTiles.DISTANT.height(), tile.distant());
 	}
 
-	private byte[] read(int id) {
-		byte[] data = readTile(id);
-		if (compressed) return data;
+	private CloudTiles.Tile read(int id) {
+		var tile = tiles.read(id);
+		if (compressed) return tile;
 
-		ByteBuffer blocks = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
-		byte[] pixels = new byte[TILE_BYTES * 2];
+		return new CloudTiles.Tile(CloudTiles.decodeBc4(tile.near(), CloudTiles.NEAR.size()),
+				CloudTiles.decodeBc4(tile.distant(), CloudTiles.DISTANT.size()));
+	}
 
-		for (int i = 0; blocks.hasRemaining(); i++) {
-			long word = blocks.getLong();
-			int high = (int) word & 255;
-			int low = (int) (word >>> 8) & 255;
-			int start = i / (SIZE / 4) * SIZE * 4 + i % (SIZE / 4) * 4;
+	boolean needsUpload() {
+		return near.needsUpload() || distant.needsUpload();
+	}
 
-			for (int j = 0; j < 16; j++) {
-				int index = (int) (word >>> (16 + 3 * j)) & 7;
-				int weight = index == 0 ? 0 : index == 1 ? 7 : index - 1;
-				pixels[start + j / 4 * SIZE + j % 4] = (byte) ((high * (7 - weight) + low * weight + 3) / 7);
-			}
-		}
-
-		return pixels;
+	void upload(VkCommandBuffer cb) {
+		near.upload(cb);
+		distant.upload(cb);
 	}
 
 	long prepare(VkCommandBuffer cb, int frame, FrameParams f, int ax, int az) {
@@ -173,7 +171,7 @@ final class CloudAtlas implements AutoCloseable {
 			if (load == null) {
 				loads.put(slot, CompletableFuture.supplyAsync(() -> read(id)));
 			} else if (load.isDone()) {
-				texture.replaceCloud(cb, slot, load.join());
+				replace(cb, slot, load.join());
 				pool.uploaded(slot);
 				PathTracerClient.LOGGER.debug("Cloud slot {} loaded shape {}", slot, id);
 				loads.remove(slot);
@@ -195,6 +193,7 @@ final class CloudAtlas implements AutoCloseable {
 			if (map != null) map.close();
 		}
 
-		texture.close();
+		near.close();
+		distant.close();
 	}
 }

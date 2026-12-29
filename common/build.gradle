@@ -13,6 +13,7 @@ dependencies {
 	// Both loaders ship these at runtime.
 	compileOnly "net.fabricmc:sponge-mixin:${project.mixin_version}"
 	compileOnly "io.github.llamalad7:mixinextras-common:${project.mixinextras_version}"
+	compileOnly "org.tukaani:xz:${project.xz_version}"
 	// Sodium's Fabric and NeoForge builds contain the same classes for everything mc.compat uses.
 	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
 }

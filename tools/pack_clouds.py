@@ -1,11 +1,13 @@
 """Convert bake_clouds.py output into independently streamable BC4 tiles."""
-import gzip
+import lzma
 from pathlib import Path
 
 import numpy as np
 
-SIZE = 384
+RENDER_SIZE = 384
+SIZE = RENDER_SIZE // 2
 HEIGHT = SIZE * 9 // 16
+XZ_FILTERS = [{"id": lzma.FILTER_LZMA2, "preset": 6, "pb": 0}]
 
 
 def encode(data):
@@ -21,29 +23,30 @@ def encode(data):
     return words.astype("<u8").tobytes()
 
 
-def combine(near, far):
-    blocks = np.frombuffer(near, np.uint8).reshape(SIZE, HEIGHT // 4, SIZE // 4, 8).copy()
-    legacy = np.frombuffer(far, np.uint8).reshape(128, 18, 32, 8)
-    # Store quadrants in empty upper corners. Overlap one BC4 block at each filter seam.
-    for z, src_z in ((0, 0), (316, 60)):
-        for x, src_x in ((0, 0), (79, 15)):
-            corner = blocks[z:z+68, -18:, x:x+17]
-            if corner[..., 1].min() != 255:
-                raise ValueError("Cloud intersects the reserved high corners")
-            corner[:] = legacy[src_z:src_z+68, :, src_x:src_x+17]
-    return blocks.tobytes()
+def planes(data):
+    """Encode a volume and group its blocks into byte planes, which compress better. CloudTiles.java reverses this."""
+    depth, height, width = data.shape
+    words = np.frombuffer(encode(data), "<u8")
+    high = (words & 255).astype(np.int16)
+    span = high - (words >> 8 & 255).astype(np.int16)
+    index = np.stack([words >> (16 + 3 * i) & 7 for i in range(16)]).astype(np.uint8)
+    level = np.where(index == 0, 0, np.where(index == 1, 7, index - 1)).astype(np.uint8)
+    rows = high.reshape(depth, height // 4, width // 4)
+    delta = np.diff(np.diff(rows, axis=2, prepend=0), axis=1, prepend=0)
+    return delta.astype(np.uint8).tobytes() + span.astype(np.uint8).tobytes() + (level[0::2] | level[1::2] << 4).tobytes()
 
 
-def save_blocks(index, near, far):
-    dest = Path(__file__).resolve().parents[1] / "common/src/main/resources/assets/pathtracer/luts/clouds"
-    dest.mkdir(exist_ok=True)
-    path = dest / f"{index}.bc4.gz"
-    tmp = path.with_suffix(".tmp")
-    with tmp.open("wb") as stream, gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=3, mtime=0) as out:
-        out.write(combine(near, far))
-    tmp.replace(path)
+def pack_tile(volume, distant):
+    """Halve the rendered volume to SIZE and pack it with the distant one."""
+    halves = volume.reshape(SIZE, 2, HEIGHT, 2, SIZE, 2).sum(axis=(1, 3, 5), dtype=np.uint16)
+    near = np.rint(halves / 8).astype(np.uint8)
+    return lzma.compress(planes(near) + planes(distant), check=lzma.CHECK_CRC32, filters=XZ_FILTERS)
 
 
 def save_tile(index, volume, distant):
-    near = b"".join(encode(volume[z:z + 16]) for z in range(0, SIZE, 16))
-    save_blocks(index, near, encode(distant))
+    dest = Path(__file__).resolve().parents[1] / "common/src/main/resources/assets/pathtracer/luts/clouds"
+    dest.mkdir(exist_ok=True)
+    path = dest / f"{index}.bc4.xz"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(pack_tile(volume, distant))
+    tmp.replace(path)

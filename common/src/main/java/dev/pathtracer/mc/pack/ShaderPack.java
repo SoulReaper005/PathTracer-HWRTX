@@ -192,6 +192,8 @@ public final class ShaderPack {
 		String id = path.getFileName().toString();
 		if (Files.isDirectory(path)) {
 			return new ShaderPack(id, p -> {
+				// TODO: normalize path as well. With the relative game folder of the NeoForge dev client,
+				// this check rejects every file, so unpacked packs do not load there.
 				Path f = path.resolve(p).normalize();
 				if (!f.startsWith(path) || !Files.isRegularFile(f)) return null;
 				return Files.readString(f, StandardCharsets.UTF_8);

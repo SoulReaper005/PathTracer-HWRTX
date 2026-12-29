@@ -45,6 +45,9 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	// Optional for players, never bundled. Run without it: -Dfabric.debug.disableModIds=sodium as a JVM argument of the game
 	implementation "maven.modrinth:sodium:${project.sodium_version}"
+	// Decodes the cloud shapes
+	implementation "org.tukaani:xz:${project.xz_version}"
+	include "org.tukaani:xz:${project.xz_version}"
 	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
 }
 

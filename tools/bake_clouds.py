@@ -1,6 +1,6 @@
 """Bake and rank Japan cloud volumes. Requires ModernGL, NumPy and OpenCV."""
 from concurrent.futures import ThreadPoolExecutor
-from pack_clouds import save_tile, SIZE
+from pack_clouds import save_tile, RENDER_SIZE
 from cloud_forms import FAMILIES, arrangement, child_profiles
 from pathlib import Path
 import sys
@@ -250,7 +250,7 @@ def main():
         rare_far = make_shader(ctx, "#define DISTANT\n" + source)
         ids.extend(select_rare(low))
         distant_ids.extend(select_rare(renderer(rare_far, 64)))
-    render = renderer(near, SIZE)
+    render = renderer(near, RENDER_SIZE)
     render_far = renderer(distant, 128)
     if "--ordinary" not in sys.argv:
         render_rare_far = renderer(rare_far, 128)
