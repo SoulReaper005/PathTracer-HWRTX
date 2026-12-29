@@ -1,117 +1,45 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
-base {
-	archivesName = 'LuxelWave'
-}
+// common holds everything that does not depend on a mod loader. Each loader module compiles
+// common's sources into its own jar, so common is never shipped separately.
+subprojects {
+	apply plugin: 'java'
 
-apply from: 'gradle/frame-uniforms.gradle'
-
-loom {
-	mods {
-		"pathtracer" {
-			sourceSet sourceSets.main
-		}
+	base {
+		archivesName = "LuxelWave-${project.name}"
 	}
 
-	runs {
-		client {
-			programArgs '--graphicsBackend', 'vulkan'
-			// Straight into a world: -Ppathtracer.world="New World"
-			if (project.findProperty('pathtracer.world')) {
-				programArgs '--quickPlaySingleplayer', project.findProperty('pathtracer.world').toString()
+	repositories {
+		exclusiveContent {
+			forRepository {
+				maven {
+					name = 'Modrinth'
+					url = 'https://api.modrinth.com/maven'
+				}
 			}
-			// Vulkan validation layers from the Vulkan SDK: -Ppathtracer.validation=true
-			// GC diagnostics: -Ppathtracer.gclog=true writes run/gc.log; -Ppathtracer.zgc=true switches to generational ZGC
-			vmArg "-Dpathtracer.cloudShapes=${project.file('src/main/resources/assets/pathtracer/luts/clouds').absolutePath}"
-			if (project.findProperty('pathtracer.gclog') == 'true') vmArg '-Xlog:gc:file=gc.log:time,uptime'
-			if (project.findProperty('pathtracer.zgc') == 'true') vmArg '-XX:+UseZGC'
-			// GPU-assisted validation (out-of-bounds buffer device address accesses etc.); implies validation
-			if (project.findProperty('pathtracer.gpuav') == 'true') {
-				programArgs '--vulkanValidation'
-				environmentVariable 'VK_KHRONOS_VALIDATION_GPUAV_ENABLE', 'true'
-			}
-			if (project.findProperty('pathtracer.debug')) environmentVariable 'PATHTRACER_DEBUG', project.findProperty('pathtracer.debug').toString()
-			if (project.findProperty('pathtracer.profilePasses') == 'true') vmArg '-Dpathtracer.profilePasses=true'
-			if (project.findProperty('pathtracer.validation') == 'true') {
-				programArgs '--vulkanValidation'
+			filter {
+				includeGroup 'maven.modrinth'
 			}
 		}
 	}
-}
 
-repositories {
-	exclusiveContent {
-		forRepository {
-			maven {
-				name = 'Modrinth'
-				url = 'https://api.modrinth.com/maven'
-			}
+	java {
+		withSourcesJar()
+		sourceCompatibility = JavaVersion.VERSION_25
+		targetCompatibility = JavaVersion.VERSION_25
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.release = 25
+		it.options.encoding = 'UTF-8'
+	}
+
+	tasks.withType(Jar).configureEach {
+		from(rootProject.file('LICENSE')) {
+			into 'META-INF'
 		}
-		filter {
-			includeGroup 'maven.modrinth'
-		}
 	}
-}
-
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	// Optional for players, never bundled. Run without it: -Dfabric.debug.disableModIds=sodium
-	implementation "maven.modrinth:sodium:${project.sodium_version}"
-	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
-}
-
-tasks.withType(Jar).configureEach {
-	from('LICENSE') {
-		into 'META-INF'
-	}
-}
-
-tasks.named('jar') {
-	exclude 'dev/pathtracer/tools/**'
-	from('docs/RELEASE.md') {
-		into 'META-INF'
-	}
-}
-
-processResources {
-	exclude 'assets/pathtracer/luts/clouds.r8.gz'
-	def version = project.version
-	inputs.property "version", version
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-	it.options.encoding = 'UTF-8'
-}
-
-java {
-	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-}
-
-// Standalone check of the Vulkan/RT environment through Minecraft's own LWJGL:
-//   gradlew vkProbe
-tasks.register('vkProbe', JavaExec) {
-	group = 'verification'
-	description = 'Checks that an NVIDIA RTX device with the required ray tracing extensions is available.'
-	classpath = sourceSets.main.runtimeClasspath
-	mainClass = 'dev.pathtracer.tools.VkProbe'
-	jvmArgs '--enable-native-access=ALL-UNNAMED'
-}
-
-// Compiles a shader pack outside the game: gradlew packCheck [--args="path/to/pack"]
-tasks.register('packCheck', JavaExec) {
-	group = 'verification'
-	description = 'Compiles the built-in (or given) shader pack with the same code path as the mod.'
-	classpath = sourceSets.main.runtimeClasspath
-	mainClass = 'dev.pathtracer.tools.PackCheck'
-	jvmArgs '--enable-native-access=ALL-UNNAMED'
 }

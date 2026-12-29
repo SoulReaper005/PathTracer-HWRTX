@@ -1,0 +1,38 @@
+plugins {
+	id 'net.neoforged.moddev'
+}
+
+apply from: rootProject.file('gradle/frame-uniforms.gradle')
+
+// Unpatched Minecraft, so code here cannot use anything a loader adds.
+neoForge {
+	neoFormVersion = project.neoform_version
+}
+
+dependencies {
+	// Both loaders ship these at runtime.
+	compileOnly "net.fabricmc:sponge-mixin:${project.mixin_version}"
+	compileOnly "io.github.llamalad7:mixinextras-common:${project.mixinextras_version}"
+	// Sodium's Fabric and NeoForge builds contain the same classes for everything mc.compat uses.
+	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+}
+
+// Sources and resources for the loader modules
+configurations {
+	commonJava {
+		canBeResolved = false
+		canBeConsumed = true
+	}
+	commonResources {
+		canBeResolved = false
+		canBeConsumed = true
+	}
+}
+
+artifacts {
+	commonJava file('src/main/java')
+	commonJava(layout.buildDirectory.dir('generated/sources/frameUniforms/java')) {
+		builtBy 'generateFrameUniforms'
+	}
+	commonResources file('src/main/resources')
+}

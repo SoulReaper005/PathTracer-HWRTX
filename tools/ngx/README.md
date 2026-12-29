@@ -1,7 +1,7 @@
 # NVIDIA DLSS Ray Reconstruction on Vulkan
 
 The mod calls NGX from Java through Project Panama (`java.lang.foreign`): see
-`src/main/java/dev/pathtracer/core/render/Ngx.java` and `NgxRayReconstruction.java`.
+`common/src/main/java/dev/pathtracer/core/render/Ngx.java` and `NgxRayReconstruction.java`.
 NGXCore (`_nvngx.dll`) and the ray reconstruction model (`ngx-builtins/nvngx_dlssd.dll`)
 are taken from the installed NVIDIA driver, so the mod bundles no NVIDIA binary and the
 player downloads nothing beyond the mod. Install the mod JAR as usual with Fabric and its

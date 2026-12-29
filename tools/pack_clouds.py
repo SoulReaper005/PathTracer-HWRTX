@@ -35,7 +35,7 @@ def combine(near, far):
 
 
 def save_blocks(index, near, far):
-    dest = Path(__file__).resolve().parents[1] / "src/main/resources/assets/pathtracer/luts/clouds"
+    dest = Path(__file__).resolve().parents[1] / "common/src/main/resources/assets/pathtracer/luts/clouds"
     dest.mkdir(exist_ok=True)
     path = dest / f"{index}.bc4.gz"
     tmp = path.with_suffix(".tmp")

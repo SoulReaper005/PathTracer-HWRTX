@@ -44,7 +44,7 @@ Run the following commands from the repository root with JDK 25. Minecraft suppl
 .\gradlew.bat runClient
 ```
 
-The client JAR is written to `build/libs/`. The VOLT submodule is optional for a mod-only build. To build both artifacts and generate SHA-256 checksums in `build/public/`, install Python 3 and run the following commands.
+The client JAR is written to `fabric/build/libs/`. The VOLT submodule is optional for a mod-only build. To build both artifacts and generate SHA-256 checksums in `build/public/`, install Python 3 and run the following commands.
 
 ```powershell
 git submodule update --init --recursive
@@ -77,7 +77,7 @@ Compiled shaders are stored in `.cache/pathtracer/shaders` under the game direct
 
 DLSS handles temporal reconstruction at the selected scale. The renderer evaluates unobstructed Overworld sky at output resolution.
 
-The compiler resolves GLSL includes in Java and inserts five modules from `pack.json` into the compute shader. See the [default manifest](src/main/resources/assets/pathtracer/shaderpacks/default/pack.json), [frame and material types](src/main/resources/assets/pathtracer/shaders/pt/api.glsl) and [LabPBR decoder](src/main/resources/assets/pathtracer/shaders/pt/labpbr.glsl).
+The compiler resolves GLSL includes in Java and inserts five modules from `pack.json` into the compute shader. See the [default manifest](common/src/main/resources/assets/pathtracer/shaderpacks/default/pack.json), [frame and material types](common/src/main/resources/assets/pathtracer/shaders/pt/api.glsl) and [LabPBR decoder](common/src/main/resources/assets/pathtracer/shaders/pt/labpbr.glsl).
 
 | Module | Functions |
 | --- | --- |
@@ -87,7 +87,7 @@ The compiler resolves GLSL includes in Java and inserts five modules from `pack.
 | `lights` | `vec3 pt_block_light(vec3 color, float level, float dist)` |
 | `tonemap` | `vec3 pt_tonemap(vec3 hdr)` |
 
-Set `"options_file": "options.glsl"` in the manifest to expose [shader options](src/main/resources/assets/pathtracer/shaderpacks/default/options.glsl).
+Set `"options_file": "options.glsl"` in the manifest to expose [shader options](common/src/main/resources/assets/pathtracer/shaderpacks/default/options.glsl).
 
 ```glsl
 // @group Image

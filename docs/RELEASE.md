@@ -5,7 +5,7 @@
 Клиентский мод для Minecraft Java Edition 26.4.1. Проверенная конфигурация — Windows x64, Java 25, Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1, NVIDIA GeForce RTX 5090. Требуется NVIDIA RTX с поддержкой Vulkan Ray Query. При установленном Iris трассировка отключается. Совместимость с другими модами рендеринга не проверена.
 
 1. Создайте профиль Fabric для 26.4.1 и установите Fabric API для этой версии. Закройте игру. Удалите из папки mods предыдущую версию LuxelWave или Path Tracer, если она есть.
-2. Скопируйте LuxelWave-0.1.0-beta.10.jar в mods игрового профиля. На сервер мод устанавливать не нужно.
+2. Скопируйте LuxelWave-fabric-0.1.0-beta.10.jar в mods игрового профиля. На сервер мод устанавливать не нужно.
 3. По желанию положите VOLT-0.3.1.zip в shaderpacks/ того же профиля. При обновлении перенесите ZIP из старой подпапки pathtracer в shaderpacks/. Оставьте ZIP упакованным. Папка resourcepacks предназначена для обычных текстур, включая LabPBR.
 4. Запустите игру с графическим бэкендом Vulkan. При необходимости добавьте --graphicsBackend vulkan в аргументы игры. Дождитесь компиляции шейдеров на экране загрузки.
 5. По умолчанию используется встроенный шейдер. Для VOLT откройте «Настройки → Шейдерпаки», выберите VOLT и нажмите «Готово».
@@ -18,7 +18,7 @@ F7 переключает трассировку, F8 перезагружает 
 
 Client only. Use Minecraft Java Edition 26.4.1 with Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. Tested on Windows x64 and a GeForce RTX 5090. Requires an NVIDIA RTX GPU with Vulkan ray queries. Iris disables tracing. Other rendering mods are untested.
 
-1. Close the game. Remove any older Path Tracer or LuxelWave JAR. Install Fabric API and one copy of LuxelWave-0.1.0-beta.10.jar in the profile's mods folder.
+1. Close the game. Remove any older Path Tracer or LuxelWave JAR. Install Fabric API and one copy of LuxelWave-fabric-0.1.0-beta.10.jar in the profile's mods folder.
 2. Optionally copy VOLT-0.3.1.zip into shaderpacks/ without extracting it. When upgrading, move the ZIP from the old pathtracer subfolder into shaderpacks/. LabPBR textures go in resourcepacks separately.
 3. Use Vulkan. If necessary add --graphicsBackend vulkan to the game arguments. Allow shader compilation to finish at startup.
 4. The built-in pack is selected initially. Choose Options → Shader Packs → VOLT → Done to switch.

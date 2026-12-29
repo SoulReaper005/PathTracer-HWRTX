@@ -12,7 +12,7 @@ props = dict(line.split("=", 1) for line in (root / "gradle.properties").read_te
 version = props["version"]
 pack = json.loads((root / "VOLT/pack.json").read_text(encoding="utf-8"))
 volt = root / "VOLT/dist" / f"VOLT-{pack['version']}.zip"
-jar = root / "build/libs" / f"LuxelWave-{version}.jar"
+jar = root / "fabric/build/libs" / f"LuxelWave-fabric-{version}.jar"
 docs = root / "docs/RELEASE.md"
 out = root / "build/public/LuxelWave" / version
 gradle = str(root / ("gradlew.bat" if os.name == "nt" else "gradlew"))
@@ -50,10 +50,11 @@ def main():
     subprocess.run([sys.executable, "VOLT/build.py"], cwd=root, check=True)
     for tasks in (["build", "packCheck"], ["packCheck", f"--args={volt.as_posix()}"]):
         subprocess.run([gradle, *sys.argv[1:], *tasks], cwd=root, check=True)
-    check(jar, {"fabric.mod.json", "pathtracer.mixins.json", "META-INF/RELEASE.md",
-                "assets/pathtracer/shaders/core/trace.comp", "dev/pathtracer/mc/PathTracerClient.class"},
-          ("META-INF/", "fabric.mod.json", "pathtracer.mixins.json", "assets/pathtracer/",
-           "dev/pathtracer/core/", "dev/pathtracer/mc/"))
+    check(jar, {"fabric.mod.json", "pathtracer.mixins.json", "pathtracer.sodium.mixins.json",
+                "META-INF/services/dev.pathtracer.mc.Platform", "META-INF/RELEASE.md",
+                "assets/pathtracer/shaders/core/trace.comp", "dev/pathtracer/fabric/PathTracerFabric.class"},
+          ("META-INF/", "fabric.mod.json", "pathtracer.mixins.json", "pathtracer.sodium.mixins.json", "assets/pathtracer/",
+           "dev/pathtracer/core/", "dev/pathtracer/mc/", "dev/pathtracer/fabric/"))
     with ZipFile(jar) as archive:
         if any(name.startswith("dev/pathtracer/mc/compat/") and "Probes" in name for name in archive.namelist()):
             raise ValueError("Unexpected test probes in release")

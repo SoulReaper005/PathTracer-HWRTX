@@ -58,7 +58,7 @@ def main():
     expected = transform(processor, decode(coordinates))
     error = np.max(np.abs(trilinear(volume, coordinates) - expected), axis=1)
     print(f"sRGB error: p99={np.quantile(error, 0.99):.5f}, max={error.max():.5f}")
-    output = Path(__file__).resolve().parents[1] / "src/main/resources/assets/pathtracer/luts/aces2-srgb.rgba16f.gz"
+    output = Path(__file__).resolve().parents[1] / "common/src/main/resources/assets/pathtracer/luts/aces2-srgb.rgba16f.gz"
     output.write_bytes(gzip.compress(volume.tobytes(), mtime=0))
 
 
@@ -87,7 +87,7 @@ def bake_hdr():
     assert np.isfinite(scrgb).all() and scrgb.max() > 1
     volume = np.ones((SIZE, SIZE, SIZE, 4), dtype="<f2")
     volume[..., :3] = scrgb.reshape(SIZE, SIZE, SIZE, 3)
-    output = Path(__file__).resolve().parents[1] / "src/main/resources/assets/pathtracer/luts/aces2-scrgb.rgba16f.gz"
+    output = Path(__file__).resolve().parents[1] / "common/src/main/resources/assets/pathtracer/luts/aces2-scrgb.rgba16f.gz"
     output.write_bytes(gzip.compress(volume.tobytes(), mtime=0))
     print(f"HDR scRGB range: {scrgb.min():.3f} .. {scrgb.max():.3f}")
 

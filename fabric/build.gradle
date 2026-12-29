@@ -1,0 +1,107 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+configurations {
+	commonJava {
+		canBeConsumed = false
+	}
+	commonResources {
+		canBeConsumed = false
+	}
+}
+
+loom {
+	mods {
+		"pathtracer" {
+			sourceSet sourceSets.main
+		}
+	}
+
+	runs {
+		client {
+			ideConfigGenerated true
+			runDir '../run'
+			programArgs '--graphicsBackend', 'vulkan'
+			// Straight into a world: -Ppathtracer.world="New World"
+			if (project.findProperty('pathtracer.world')) {
+				programArgs '--quickPlaySingleplayer', project.findProperty('pathtracer.world').toString()
+			}
+			// Vulkan validation layers from the Vulkan SDK: -Ppathtracer.validation=true
+			// GC diagnostics: -Ppathtracer.gclog=true writes run/gc.log; -Ppathtracer.zgc=true switches to generational ZGC
+			vmArg "-Dpathtracer.cloudShapes=${rootProject.file('common/src/main/resources/assets/pathtracer/luts/clouds').absolutePath}"
+			if (project.findProperty('pathtracer.gclog') == 'true') vmArg '-Xlog:gc:file=gc.log:time,uptime'
+			if (project.findProperty('pathtracer.zgc') == 'true') vmArg '-XX:+UseZGC'
+			// GPU-assisted validation (out-of-bounds buffer device address accesses etc.); implies validation
+			if (project.findProperty('pathtracer.gpuav') == 'true') {
+				programArgs '--vulkanValidation'
+				environmentVariable 'VK_KHRONOS_VALIDATION_GPUAV_ENABLE', 'true'
+			}
+			if (project.findProperty('pathtracer.debug')) environmentVariable 'PATHTRACER_DEBUG', project.findProperty('pathtracer.debug').toString()
+			if (project.findProperty('pathtracer.profilePasses') == 'true') vmArg '-Dpathtracer.profilePasses=true'
+			if (project.findProperty('pathtracer.validation') == 'true') {
+				programArgs '--vulkanValidation'
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Optional for players, never bundled. Run without it: -Dfabric.debug.disableModIds=sodium
+	implementation "maven.modrinth:sodium:${project.sodium_version}"
+	// LWJGL (vulkan, vma, shaderc) comes with Minecraft itself.
+
+	compileOnly project(':common') // for IDEs, the classes come from the sources below
+	commonJava project(path: ':common', configuration: 'commonJava')
+	commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava') {
+	source(configurations.commonJava)
+}
+
+tasks.named('processResources') {
+	from(configurations.commonResources)
+	exclude 'assets/pathtracer/luts/clouds.r8.gz'
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.named('sourcesJar') {
+	from(configurations.commonJava)
+	from(configurations.commonResources)
+}
+
+tasks.named('jar') {
+	exclude 'dev/pathtracer/tools/**'
+	from(rootProject.file('docs/RELEASE.md')) {
+		into 'META-INF'
+	}
+}
+
+// Standalone check of the Vulkan/RT environment through Minecraft's own LWJGL:
+//   gradlew vkProbe
+tasks.register('vkProbe', JavaExec) {
+	group = 'verification'
+	description = 'Checks that an NVIDIA RTX device with the required ray tracing extensions is available.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'dev.pathtracer.tools.VkProbe'
+	workingDir = rootProject.projectDir
+	jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// Compiles a shader pack outside the game: gradlew packCheck [--args="path/to/pack"]
+tasks.register('packCheck', JavaExec) {
+	group = 'verification'
+	description = 'Compiles the built-in (or given) shader pack with the same code path as the mod.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'dev.pathtracer.tools.PackCheck'
+	workingDir = rootProject.projectDir
+	jvmArgs '--enable-native-access=ALL-UNNAMED'
+}

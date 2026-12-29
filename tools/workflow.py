@@ -17,12 +17,12 @@ VOLT = ROOT / "VOLT"
 
 def fingerprint():
     digest = hashlib.sha256()
-    for folder in ("src", "VOLT/shaders"):
+    for folder in ("common/src", "fabric/src", "VOLT/shaders"):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file():
                 digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
                 digest.update(hashlib.sha256(path.read_bytes()).digest())
-    for name in ("build.gradle", "gradle/frame-uniforms.gradle", "settings.gradle", "gradle.properties",
+    for name in ("build.gradle", "common/build.gradle", "fabric/build.gradle", "gradle/frame-uniforms.gradle", "settings.gradle", "gradle.properties",
                  "VOLT/pack.json", "VOLT/options.glsl", "VOLT/build.py"):
         path = ROOT / name
         if path.is_file():
@@ -58,8 +58,8 @@ def save(kind, source, summary, **details):
 
 
 def check_trace_bindings():
-    java = ROOT / "src/main/java/dev/pathtracer/core/render/TraceBinding.java"
-    shaders = ROOT / "src/main/resources/assets/pathtracer/shaders/pt"
+    java = ROOT / "common/src/main/java/dev/pathtracer/core/render/TraceBinding.java"
+    shaders = ROOT / "common/src/main/resources/assets/pathtracer/shaders/pt"
     kinds = {
         "accelerationStructureEXT": "ACCELERATION_STRUCTURE_KHR",
         "image2D": "STORAGE_IMAGE",
@@ -83,8 +83,8 @@ def check_trace_bindings():
 
 def check_trace_layout():
     check_trace_bindings()
-    java = ROOT / "src/main/java/dev/pathtracer/core/render/TraceLayout.java"
-    glsl = ROOT / "src/main/resources/assets/pathtracer/shaders/pt/core/constants.glsl"
+    java = ROOT / "common/src/main/java/dev/pathtracer/core/render/TraceLayout.java"
+    glsl = ROOT / "common/src/main/resources/assets/pathtracer/shaders/pt/core/constants.glsl"
     expected = {}
     for name, value in re.findall(r"\b([A-Z][A-Z_0-9]*)\s*=\s*(\d+)\b", java.read_text(encoding="utf-8")):
         expected[name if name.startswith("FRAME_") else "PASS_" + name] = int(value)
