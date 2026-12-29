@@ -20,6 +20,7 @@ import dev.pathtracer.core.vk.FrameRing;
 import dev.pathtracer.core.vk.Vk;
 import dev.pathtracer.core.vk.VkCtx;
 import dev.pathtracer.mc.ShaderPreparation.PreparedShader;
+import dev.pathtracer.mc.compat.dh.DistantHorizons;
 import dev.pathtracer.mc.mixin.FrontendGpuDeviceAccessor;
 import dev.pathtracer.mc.pack.PackCompiler;
 import dev.pathtracer.mc.pack.ShaderPack;
@@ -77,7 +78,7 @@ public final class PathTracer {
 	private EnvironmentTexture caustics;
 	private dev.pathtracer.core.vk.GpuTimers timers;
 	private final FrameStatistics statistics = new FrameStatistics();
-	private final dev.pathtracer.core.CpuProfile.Section pTick = prof.section("world_tick"), pBlas = prof.section("blas_upload_record"),
+	private final dev.pathtracer.core.CpuProfile.Section pTick = prof.section("world_tick"), pBlas = prof.section("blas_upload_record"), pLods = prof.section("lod_blas_record"),
 			pDynamic = prof.section("entities_upload"), pTlas = prof.section("tlas_write"),
 			pLights = prof.section("light_grid"), pLightUpload = prof.section("light_grid_upload"),
 			pVanilla = prof.section("vanilla_render_level"), pHook = prof.section("tracer_hook"),
@@ -162,7 +163,7 @@ public final class PathTracer {
 	}
 
 	public void onChunkLoad(ClientLevel level, LevelChunk chunk) {
-		world.onChunkLoad(level, chunk);
+		world.onChunkLoad(level, chunk, accel);
 	}
 
 	public void onChunkUnload(ClientLevel level, LevelChunk chunk) {
@@ -263,6 +264,10 @@ public final class PathTracer {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
+		if (!DistantHorizons.update(config.enabled && config.distantHorizons, accel.lods()) && accel.lods().releaseAll()) {
+			// While tracing is off no frame would collect these.
+			if (!config.enabled) ring.awaitCurrent();
+		}
 		if (!config.enabled && world.level() != mc.level) {
 
 			if (world.level() != null) {
@@ -326,6 +331,12 @@ public final class PathTracer {
 			blasBuilt = Math.max(0, pendingBefore - accel.pendingCount());
 			prof.end(pBlas);
 			timers.mark(cb, slot, 2);
+			prof.begin(pLods);
+			// Only the Overworld for now. The other dimensions need emissive LODs and their own fog range.
+			accel.buildLods(cb, slot, camSX, camSZ, frame.dimension == 0, frame);
+			frame.lodDistanceBlocks = accel.lods().instanceCount() == 0 ? 0 : DistantHorizons.distanceBlocks();
+			prof.end(pLods);
+			timers.mark(cb, slot, 3);
 			updateAnchor(cam.pos.x, cam.pos.y, cam.pos.z);
 			int ax = anchorX, ay = anchorY, az = anchorZ;
 			EntityCapture capture = EntityCapture.get();
@@ -365,7 +376,7 @@ public final class PathTracer {
 			prof.begin(pTlas);
 			long tlas = entities.buildTlas(cb, slot, ax, ay, az);
 			prof.end(pTlas);
-			timers.mark(cb, slot, 3);
+			timers.mark(cb, slot, 4);
 			prof.begin(pLights);
 			if (!DEBUG.contains("nolights"))
 				lights.update(camSX, camSY, camSZ, Math.min(radius, 32), level.getMinSectionY(), level.getMaxSectionY(), ax, ay, az,
@@ -386,7 +397,7 @@ public final class PathTracer {
 			drewWorld = renderer.record(cb, slot, tlas, accel.tableAddress(slot), lights, frame,
 					ax, ay, az, capture.textureViews, noEntities ? EMPTY_EMITTERS : capture.emitters);
 			prof.end(pTrace);
-			timers.mark(cb, slot, 4);
+			timers.mark(cb, slot, 5);
 			Vk.fullBarrier(cb);
 		} finally {
 			ring.end();
@@ -409,6 +420,7 @@ public final class PathTracer {
 	}
 
 	public void warmStartupRenderer(Minecraft client) {
+		DistantHorizons.attach();
 		if (client.level != null || !config.enabled || resourceReload || switchingPack) return;
 		if (state == State.UNINITIALIZED) {
 			prepareStartupShader();
@@ -571,7 +583,7 @@ public final class PathTracer {
 			EntityCapture.get().setPbrResolver(pbr::lookup);
 			clouds = new EnvironmentTexture(ctx, ring, EnvironmentTexture.CLOUDS);
 			caustics = new EnvironmentTexture(ctx, ring, EnvironmentTexture.CAUSTICS);
-			timers = new dev.pathtracer.core.vk.GpuTimers(ctx, 5);
+			timers = new dev.pathtracer.core.vk.GpuTimers(ctx, 6);
 			entities = new EntityGeometry(ctx, ring, accel);
 			pendingAtlases.forEach(pbr::onAtlasUploaded);
 			pendingAtlases.clear();
@@ -825,6 +837,15 @@ public final class PathTracer {
 		if (renderer != null) renderer.resetHistory();
 	}
 
+	public boolean distantHorizonsEnabled() {
+		return config.distantHorizons;
+	}
+
+	public void setDistantHorizons(boolean enabled) {
+		config.distantHorizons = enabled;
+		config.save();
+	}
+
 	public void setDiffuseGi(boolean enabled) {
 		config.diffuseGi = enabled;
 		if (renderer != null) renderer.resetHistory();
@@ -997,6 +1018,7 @@ public final class PathTracer {
 		o.addProperty("sections_meshing", world.inFlight());
 		o.addProperty("tlas_instances", accel.instanceCount());
 		o.addProperty("block_lights", lights.lightCount());
+		if (DistantHorizons.INSTALLED) o.add("lods", FrameStatistics.lods(accel, frame.lodDistanceBlocks));
 		entities.addCounts(o);
 		o.addProperty("entity_textures", EntityCapture.get().textureCount());
 		o.add("timing", statistics.timing(timers, renderer, world, prof));

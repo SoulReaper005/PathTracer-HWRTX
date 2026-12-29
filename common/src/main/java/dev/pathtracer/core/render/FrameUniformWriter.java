@@ -32,6 +32,8 @@ final class FrameUniformWriter {
 		u.endFlashUv(f.endFlashUv.x, f.endFlashUv.y, f.endFlashUv.z, f.endFlashUv.w);
 		u.endFlashSky(f.endFlash.x, f.endFlash.y, f.endFlash.z, f.endSkyTexture);
 		u.cloudA(f.cloudOffsetX, f.cloudOffsetZ, (float) (f.cloudBottomY - ay), f.cloudMode);
+		u.lodWindow(f.lodOriginX - (ax >> 4), f.lodOriginZ - (az >> 4), f.lodDistanceBlocks, 0);
+		u.lodCoverageAddr(f.lodCoverageAddress);
 		u.cloudB(f.cloudColor.x, f.cloudColor.y, f.cloudColor.z, f.cloudRange);
 	}
 

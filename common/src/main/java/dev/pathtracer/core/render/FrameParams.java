@@ -55,6 +55,10 @@ public final class FrameParams {
 	public int targetFormat;
 	public int width, height;
 	public int renderDistanceBlocks;
+	/** Zero when no LODs are shown. */
+	public int lodDistanceBlocks;
+	public int lodOriginX, lodOriginZ;
+	public long lodCoverageAddress;
 	public boolean volumetricFog;
 	public boolean volumetricClouds;
 

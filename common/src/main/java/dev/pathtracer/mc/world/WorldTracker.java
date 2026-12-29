@@ -92,10 +92,11 @@ public final class WorldTracker implements AutoCloseable {
 		if (playerChanged && nearby(key, lastCamSX, lastCamSY, lastCamSZ)) lastSortNanos = 0;
 	}
 
-	public void onChunkLoad(ClientLevel lvl, LevelChunk chunk) {
+	public void onChunkLoad(ClientLevel lvl, LevelChunk chunk, AccelManager accel) {
 		if (lvl != level) return;
 		int cx = chunk.getPos().x(), cz = chunk.getPos().z();
 		snapshots.invalidateColumn(level, cx, cz);
+		trackCoverage(chunk, accel);
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
 				int x = cx + dx, z = cz + dz;
@@ -120,6 +121,7 @@ public final class WorldTracker implements AutoCloseable {
 			accel.remove(key);
 			lights.setSectionLights(key, NO_LIGHTS, false);
 		}
+		accel.coverage().unload(cx, cz);
 	}
 
 	public void setLevel(ClientLevel lvl, AccelManager accel, LightGrid lights) {
@@ -139,7 +141,7 @@ public final class WorldTracker implements AutoCloseable {
 		rescanPending = lvl != null;
 	}
 
-	private void rescan() {
+	private void rescan(AccelManager accel) {
 		var mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		int r = mc.options.getEffectiveRenderDistance() + 1;
@@ -147,6 +149,7 @@ public final class WorldTracker implements AutoCloseable {
 		for (int cx = pcx - r; cx <= pcx + r; cx++) {
 			for (int cz = pcz - r; cz <= pcz + r; cz++) {
 				if (level.getChunkSource().hasChunk(cx, cz)) {
+					trackCoverage(level.getChunk(cx, cz), accel);
 					markNonempty(level.getChunk(cx, cz));
 				}
 			}
@@ -159,6 +162,18 @@ public final class WorldTracker implements AutoCloseable {
 		for (int i = 0; i < sections.length; i++) {
 			if (!sections[i].hasOnlyAir()) markDirty(chunk.getPos().x(), firstY + i, chunk.getPos().z(), false);
 		}
+	}
+
+	private void trackCoverage(LevelChunk chunk, AccelManager accel) {
+		if (accel == null) return;
+		int cx = chunk.getPos().x(), cz = chunk.getPos().z(), firstY = level.getMinSectionY();
+		LevelChunkSection[] sections = chunk.getSections();
+		LongArrayList missing = new LongArrayList();
+		for (int i = 0; i < sections.length; i++) {
+			long key = SectionPos.asLong(cx, firstY + i, cz);
+			if (!sections[i].hasOnlyAir() && !accel.hasSection(key)) missing.add(key);
+		}
+		accel.coverage().load(cx, cz, missing);
 	}
 
 	public int dirtyCount() {
@@ -196,7 +211,7 @@ public final class WorldTracker implements AutoCloseable {
 		if (!schedule) return;
 		if (rescanPending) {
 			rescanPending = false;
-			rescan();
+			rescan(accel);
 		}
 
 		if (camSX != lastCamSX || camSY != lastCamSY || camSZ != lastCamSZ || radiusSections != lastRadius) {
@@ -242,6 +257,7 @@ public final class WorldTracker implements AutoCloseable {
 			if (section.hasOnlyAir()) {
 				lights.setSectionLights(key, NO_LIGHTS, nearby(key, camSX, camSY, camSZ));
 				accel.remove(key);
+				accel.coverage().sectionBuilt(key, sx, sz);
 				continue;
 			}
 			profile.begin(snapshot);

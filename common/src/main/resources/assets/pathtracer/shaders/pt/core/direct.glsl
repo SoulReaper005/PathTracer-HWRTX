@@ -21,7 +21,7 @@ float gridLightCoverage(vec3 receiver, vec3 emitterBlock) {
 vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission, bool diffuseOnly, bool weighted, uint rng, bool primary, vec3 receiver) {
 	vec3 wo = -dir;
 	vec3 L = vec3(0);
-	vec3 origin = pos + ng * 0.002;
+	vec3 origin = pos + ng * surfaceOffset(pos);
 	vec3 emission = s.emission;
 
 #ifdef PT_AMBIENT_LIGHT

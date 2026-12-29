@@ -63,6 +63,8 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	uint64_t previousWaterCloudAddr;
 	float cloudDriftDelta;
 	vec4 ambientLight;
+	ivec4 lodWindow; // chunk x and z where the coverage bitmap starts, then the LOD distance in blocks, 0 without LODs
+	uint64_t lodCoverageAddr;
 } pt;
 
 #define PT_FLAG_EMISSIVE 1

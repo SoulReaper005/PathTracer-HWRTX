@@ -132,7 +132,8 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 		if (pt.fogAddress != uint64_t(0)) {
 			vec4 volume = sampleFog(tScene, vec2(gl_GlobalInvocationID.xy) + 0.5);
 #ifdef PT_FULL_RANGE_FOG
-			float edge = smoothstep(0.72, 1.0, tScene * length(dir.xz) / max(float(pt.gridOrigin.w), 32.0));
+			float viewDistance = pt.lodWindow.z > 0 ? float(pt.lodWindow.z) : max(float(pt.gridOrigin.w), 32.0);
+			float edge = smoothstep(0.72, 1.0, tScene * length(dir.xz) / viewDistance);
 			if (edge > 0.0 && result.directDepth.a > 0.0 && volume.a > 0.0) {
 				air = vec4(pt_sky(dir) * edge, edge);
 			}

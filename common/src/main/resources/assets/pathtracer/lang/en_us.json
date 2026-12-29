@@ -43,5 +43,7 @@
   "pathtracer.half_res_rr_gi": "Half-res GI for NVIDIA RR",
   "pathtracer.half_res_rr_gi.tooltip": "Trace one diffuse sample per 2×2 pixels. Improves performance but small lighting details may flicker.",
   "pathtracer.diffuse_bounces": "Diffuse Bounces",
-  "pathtracer.diffuse_bounces.tooltip": "How many times light can bounce. A third bounce brightens deep indoor shadows and increases GPU work."
+  "pathtracer.diffuse_bounces.tooltip": "How many times light can bounce. A third bounce brightens deep indoor shadows and increases GPU work.",
+  "pathtracer.distant_horizons": "Distant Horizons LODs (experimental)",
+  "pathtracer.distant_horizons.tooltip": "Path traces the distant terrain of Distant Horizons in the Overworld, with shadows and reflections. Distant water is not shown yet. Uses more video memory."
 }

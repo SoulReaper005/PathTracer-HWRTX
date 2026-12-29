@@ -18,7 +18,8 @@ vec3 traceRrDiffuse(ivec2 pixel, SurfacePixel surface, vec3 direction, uint seed
 	if (dot(geom, wi) > 0.0) {
 		CacheEntry ignored;
 		float hitDistance;
-		vec3 origin = pt.camPos.xyz + direction * depth + geom * 0.002;
+		vec3 origin = pt.camPos.xyz + direction * depth;
+		origin += geom * surfaceOffset(origin);
 		uint endpoint;
 		value = secondaryRadiance(origin, wi, seed, false, ignored, hitDistance, endpoint);
 		if (deferLighting) return vec3(0);
@@ -144,7 +145,8 @@ void trainRrCache(uint index, ivec2 size) {
 		if (s.directDepth.a > 0.0 && maxc(s.diffuse.rgb) > 0.0) {
 			ivec2 pixel = ivec2(int(source) % size.x, int(source) / size.x);
 			vec3 ng = unpackSnorm4x8(s.guides.x).xyz;
-			vec3 origin = pt.camPos.xyz + cameraDirection(pixel) * s.directDepth.a + ng * 0.002;
+			vec3 origin = pt.camPos.xyz + cameraDirection(pixel) * s.directDepth.a;
+			origin += ng * surfaceOffset(origin);
 			vec3 wi = diffuseDirection(unpackSnorm4x8(s.guides.y).xyz, uvec2(pixel), 0u, 1u);
 			if (dot(ng, wi) > 0.0) {
 				float distance;

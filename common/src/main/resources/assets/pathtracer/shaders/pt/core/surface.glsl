@@ -26,9 +26,31 @@ vec3 cutoutPixelColor(vec2 uv, vec2 uvMin, vec2 uvMax, vec2 footprint, vec3 fall
 	return sum.a > 0.0 ? sum.rgb / sum.a : fallback;
 }
 
+PtSurface readLodSurface(vec3 dir, uvec2 info, out vec3 ng, out uint materialKey) {
+	ng = lodNormal(info);
+	if (dot(ng, dir) > 0.0) ng = -ng;
+	vec3 T = normalize(abs(ng.y) < 0.99 ? cross(vec3(0, 1, 0), ng) : cross(vec3(1, 0, 0), ng));
+
+	PtMaterialInput m;
+	m.albedo = vec4(1);
+	m.normalTex = unpackUnorm4x8(0xffff8080u);
+	m.specularTex = unpackUnorm4x8(0xff000a00u);
+	m.tint = vec3((info.x >> 16) & 255u, (info.x >> 8) & 255u, info.x & 255u) / 255.0;
+	m.tbn = mat3(T, cross(ng, T), ng);
+	m.blockLight = 0;
+	m.layer = 0;
+	m.flags = 0;
+	materialKey = packUnorm4x8(vec4(m.tint, m.specularTex.r));
+	return pt_material(m);
+}
+
 PtSurface readSurface(vec3 dir, Hit h, out vec3 ng, out uint materialKey, out bool dynamicSurface) {
 	SectionEntry e = section(h.entry);
 	uint q = quadIndex(e, h.geom, h.prim);
+	if (isLod(e)) {
+		dynamicSurface = false;
+		return readLodSurface(dir, infoBuffer(e).q[q], ng, materialKey);
+	}
 	ivec3 c = triCorners(h.prim);
 	Positions P = Positions(e.addr);
 	vec3 p0 = P.p[q * 4 + c.x], p1 = P.p[q * 4 + c.y], p2 = P.p[q * 4 + c.z];

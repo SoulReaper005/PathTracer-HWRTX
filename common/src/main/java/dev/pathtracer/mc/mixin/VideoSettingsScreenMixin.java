@@ -6,6 +6,7 @@ import dev.pathtracer.mc.Config.Denoiser;
 import dev.pathtracer.mc.HdrDisplay;
 import dev.pathtracer.mc.PathTracer;
 import dev.pathtracer.mc.Reflex;
+import dev.pathtracer.mc.compat.dh.DistantHorizons;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -83,6 +84,12 @@ public abstract class VideoSettingsScreenMixin extends OptionsSubScreen {
 			list.addSmall(halfRes, dlss);
 		} else {
 			list.addBig(halfRes);
+		}
+
+		if (DistantHorizons.INSTALLED) {
+			var distant = pathtracer$toggle("distant_horizons", tracer.distantHorizonsEnabled(), tracer::setDistantHorizons);
+			distant.setTooltip(Tooltip.create(Component.translatable("pathtracer.distant_horizons.tooltip")));
+			list.addBig(distant);
 		}
 	}
 

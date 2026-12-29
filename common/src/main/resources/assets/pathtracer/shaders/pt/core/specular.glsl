@@ -149,7 +149,7 @@ vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel
 		if (maxc(weight) < 0.001) break;
 		direction = reflect(direction, normal);
 		if (dot(ng, direction) <= 0.0) break;
-		origin = pos + ng * 0.002;
+		origin = pos + ng * surfaceOffset(pos);
 	}
 	return radiance;
 }
@@ -180,7 +180,8 @@ vec3 traceSpecular(uvec4 guide, vec4 specular, vec3 viewRay, ivec2 pixel, uint r
 			* vh / max(nv * dot(ns, h), 1e-5);
 		weight *= min(pdfRatio, 8.0);
 	}
-	vec3 origin = pt.camPos.xyz + viewRay * uintBitsToFloat(guide.x) + ng * 0.002;
+	vec3 origin = pt.camPos.xyz + viewRay * uintBitsToFloat(guide.x);
+	origin += ng * surfaceOffset(origin);
 	bool waterCloud = false;
 #if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
 	waterCloud = pt.currentWaterCloudAddr != 0ul && mirror && origin.y < pt.cloudA.z && waterCloudSurface(guide);

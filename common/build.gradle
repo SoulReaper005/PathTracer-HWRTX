@@ -16,6 +16,8 @@ dependencies {
 	compileOnly "org.tukaani:xz:${project.xz_version}"
 	// Sodium's Fabric and NeoForge builds contain the same classes for everything mc.compat uses.
 	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	// Only mc.compat.dh may use it
+	compileOnly "maven.modrinth:distanthorizonsapi:${project.distanthorizons_api_version}"
 }
 
 // Sources and resources for the loader modules

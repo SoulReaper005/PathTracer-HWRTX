@@ -8,7 +8,7 @@ vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, 
 	vec3 throughput = vec3(1);
 	for (int stepIndex = 0; stepIndex < steps; ++stepIndex) {
 		if (dot(ng, wi) <= 0.0) break;
-		vec3 origin = pos + ng * 0.002;
+		vec3 origin = pos + ng * surfaceOffset(pos);
 		Hit hit, glass;
 		bool hasSurface = traceSceneGeometry(origin, wi, hit, glass);
 		float limit = hasSurface ? hit.t : 8192.0;
@@ -85,7 +85,7 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 	vec3 response = vec3(1);
 	if (canReuse) {
 		int scale = voxel ? 1 : 4;
-		vec3 inside = pos - ng * 0.002;
+		vec3 inside = pos - ng * surfaceOffset(pos);
 		update.cellFace = ivec4(ivec3(floor(inside * float(scale))) + pt.cacheAnchorEpoch.xyz * scale,
 			int(packSnorm4x8(vec4(ng, 0))));
 		if (voxel) {

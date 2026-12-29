@@ -41,3 +41,10 @@ type = "optional"
 versionRange = "[0.9.4,)"
 ordering = "NONE"
 side = "CLIENT"
+
+[[dependencies.pathtracer]]
+modId = "distanthorizons"
+type = "optional"
+versionRange = "[3.5.0,)"
+ordering = "NONE"
+side = "CLIENT"

@@ -75,7 +75,8 @@ void reusePath(inout PathReservoir r, inout vec3 total, ivec2 coord, ivec2 size,
 		if (!halfRes || tracePass == PASS_RR_GATHER) confidence *= min(ratio, 1.0 / ratio);
 		color *= ratio;
 	}
-	if (!validPath(pt.camPos.xyz + (receiver - pt.previousCamera.xyz) + ng * 0.002, segment, old.endpoint)) return;
+	vec3 origin = pt.camPos.xyz + (receiver - pt.previousCamera.xyz);
+	if (!validPath(origin + ng * surfaceOffset(origin), segment, old.endpoint)) return;
 	if (!halfRes || tracePass == PASS_RR_GATHER) {
 		total = mix(total, color, 0.25 * confidence);
 		return;

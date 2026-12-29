@@ -45,4 +45,5 @@ dependencies {
 	jarJar "org.tukaani:xz:${project.xz_version}"
 	// Compile only, so this client runs without Sodium. See common/build.gradle for why the Fabric build works here.
 	compileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	compileOnly "maven.modrinth:distanthorizonsapi:${project.distanthorizons_api_version}"
 }

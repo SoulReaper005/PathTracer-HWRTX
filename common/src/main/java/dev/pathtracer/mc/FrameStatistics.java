@@ -63,8 +63,9 @@ final class FrameStatistics {
 		JsonObject time = new JsonObject();
 		time.addProperty("gpu_atlas_cloud_uploads_ms", round2(timers.ms(0)));
 		time.addProperty("gpu_section_blas_ms", round2(timers.ms(1)));
-		time.addProperty("gpu_entity_blas_tlas_ms", round2(timers.ms(2)));
-		time.addProperty("gpu_trace_ms", round2(timers.ms(3)));
+		time.addProperty("gpu_lod_blas_ms", round2(timers.ms(2)));
+		time.addProperty("gpu_entity_blas_tlas_ms", round2(timers.ms(3)));
+		time.addProperty("gpu_trace_ms", round2(timers.ms(4)));
 		time.addProperty("section_snapshots_created", world.sectionSnapshotsCreated());
 		time.addProperty("section_snapshots_reused", world.sectionSnapshotsReused());
 		var passTimings = new JsonObject();
@@ -102,6 +103,25 @@ final class FrameStatistics {
 		var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		time.addProperty("resolution", target.width + "x" + target.height);
 		return time;
+	}
+
+	static JsonObject lods(AccelManager accel, int distanceBlocks) {
+		var lods = accel.lods();
+		long[] bytes = lods.memoryBytes();
+		JsonObject o = new JsonObject();
+		o.addProperty("distance_blocks", distanceBlocks);
+		o.addProperty("sections", lods.sectionCount());
+		o.addProperty("instances", lods.instanceCount());
+		o.addProperty("meshes", lods.meshCount());
+		o.addProperty("quads_shown", lods.shownQuads());
+		o.addProperty("quads_built", lods.builtQuads());
+		o.addProperty("quads_pending", lods.pendingQuads());
+		o.addProperty("covered_chunks", accel.coverage().coveredChunks());
+		o.addProperty("quad_info_bytes", bytes[0]);
+		o.addProperty("blas_bytes", bytes[1]);
+		o.addProperty("blas_compaction_saved", bytes[2]);
+		o.addProperty("build_buffer_bytes", bytes[3]);
+		return o;
 	}
 
 	static JsonObject memory(VkCtx ctx, long vanillaAllocator, AccelManager accel, TraceRenderer renderer, EntityGeometry entities) {

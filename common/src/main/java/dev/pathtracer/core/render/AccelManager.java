@@ -226,9 +226,34 @@ public final class AccelManager implements AutoCloseable {
 			MemoryUtil.memPutInt(o + 20, b + 3);
 		}
 		pendingIndexStaging = staging;
+		coverage = new LodCoverage(ctx);
+		lods = new LodAccel(ctx, ring, indexBuffer, coverage);
 	}
 
 	private Buf pendingIndexStaging;
+	private final LodCoverage coverage;
+	private final LodAccel lods;
+
+	public LodCoverage coverage() {
+		return coverage;
+	}
+
+	public LodAccel lods() {
+		return lods;
+	}
+
+	public boolean hasSection(long key) {
+		return sections.containsKey(key);
+	}
+
+	/** Records LOD builds after {@link #buildPending} and picks the LODs that this frame's TLAS gets. */
+	public void buildLods(VkCommandBuffer cb, int slot, int cameraChunkX, int cameraChunkZ, boolean visible, FrameParams frame) {
+		coverage.update(slot, cameraChunkX, cameraChunkZ);
+		lods.build(cb, slot, visible);
+		frame.lodOriginX = coverage.originX();
+		frame.lodOriginZ = coverage.originZ();
+		frame.lodCoverageAddress = coverage.address(slot);
+	}
 
 	public void submit(long key, SectionMeshData mesh) {
 		SectionMeshData old = pending.put(key, mesh);
@@ -248,6 +273,8 @@ public final class AccelManager implements AutoCloseable {
 		for (SectionGpu s : sections.values()) retire(s);
 		sections.clear();
 		live.clear();
+		coverage.clear();
+		lods.hideAll();
 		version++;
 	}
 
@@ -257,6 +284,7 @@ public final class AccelManager implements AutoCloseable {
 					s.liveIndex, live.contains(s), sections.get(s.key) == s, new Throwable());
 		s.liveIndex = live.size();
 		live.add(s);
+		coverage.sectionBuilt(s.key, s.sx, s.sz);
 		markDirty(s.liveIndex);
 		version++;
 	}
@@ -345,6 +373,7 @@ public final class AccelManager implements AutoCloseable {
 			it.remove();
 			if (mesh.isEmpty()) {
 				retire(sections.remove(key));
+				coverage.sectionBuilt(key, mesh.sectionX, mesh.sectionZ);
 				mesh.close();
 				continue;
 			}
@@ -552,7 +581,7 @@ public final class AccelManager implements AutoCloseable {
 
 	public long buildTlas(VkCommandBuffer cb, int slot, int anchorX, int anchorY, int anchorZ, DynamicBlas[] dynamic, int[] dynamicMasks) {
 		int sectionCount = live.size();
-		int count = sectionCount;
+		int count = sectionCount + lods.instanceCount();
 		for (DynamicBlas d : dynamic) if (d.quadCount > 0) count++;
 		liveInstances = count;
 		if (count == 0) return 0;
@@ -598,6 +627,7 @@ public final class AccelManager implements AutoCloseable {
 			MemoryUtil.memPutLong(o + 56, db.address);
 			i++;
 		}
+		i = lods.write(inst, table, i, anchorX, anchorY, anchorZ);
 
 		Vk.barrier(cb, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
 				VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
@@ -718,6 +748,8 @@ public final class AccelManager implements AutoCloseable {
 	@Override
 	public void close() {
 		clear();
+		lods.close();
+		coverage.close();
 		for (int s = 0; s < FrameRing.SLOTS; s++) {
 			if (tlas[s] != 0) vkDestroyAccelerationStructureKHR(ctx.device, tlas[s], null);
 			if (sectionStaging[s] != null) sectionStaging[s].close();

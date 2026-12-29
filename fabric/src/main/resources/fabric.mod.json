@@ -26,6 +26,7 @@
 		"fabric-api": ">=0.170.1+26.4.1"
 	},
 	"suggests": {
+		"distanthorizons": ">=3.5.0",
 		"sodium": ">=0.9.4"
 	}
 }

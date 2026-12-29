@@ -7,6 +7,7 @@ import dev.pathtracer.mc.Config.Denoiser;
 import dev.pathtracer.mc.HdrDisplay;
 import dev.pathtracer.mc.PathTracer;
 import dev.pathtracer.mc.Reflex;
+import dev.pathtracer.mc.compat.dh.DistantHorizons;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigState;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
@@ -77,6 +78,10 @@ public final class SodiumConfig implements ConfigEntryPoint {
 				.addOption(toggle(builder, "reflections", defaults.specularGi, tracer::setSpecularGi, tracer::specularGiEnabled))
 				.addOption(rays)
 				.addOption(bounces);
+		if (DistantHorizons.INSTALLED) {
+			lighting.addOption(toggle(builder, "distant_horizons", defaults.distantHorizons,
+					tracer::setDistantHorizons, tracer::distantHorizonsEnabled));
+		}
 
 		builder.registerOwnModOptions().addPage(builder.createOptionPage()
 				.setName(text("graphics"))

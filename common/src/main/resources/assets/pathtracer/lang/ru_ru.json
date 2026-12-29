@@ -70,5 +70,7 @@
   "pathtracer.half_res_rr_gi": "GI ½ для NVIDIA RR",
   "pathtracer.half_res_rr_gi.tooltip": "Одна проба рассеянного света на 2×2 пикселя. Ускоряет трассировку, но мелкие детали освещения могут мерцать.",
   "pathtracer.diffuse_bounces": "Отскоки GI",
-  "pathtracer.diffuse_bounces.tooltip": "Сколько раз свет может отразиться. Третий отскок осветляет глубокие тени в помещениях и увеличивает нагрузку на GPU."
+  "pathtracer.diffuse_bounces.tooltip": "Сколько раз свет может отразиться. Третий отскок осветляет глубокие тени в помещениях и увеличивает нагрузку на GPU.",
+  "pathtracer.distant_horizons": "LOD из Distant Horizons (экспериментально)",
+  "pathtracer.distant_horizons.tooltip": "Трассирует дальний ландшафт Distant Horizons в Верхнем мире, с тенями и отражениями. Дальняя вода пока не видна. Требует больше видеопамяти."
 }

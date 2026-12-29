@@ -48,11 +48,39 @@ layout(buffer_reference, scalar) readonly buffer EntityBuckets { uint entries[];
 layout(buffer_reference, scalar) readonly buffer Cells { uvec4 c[]; };
 layout(buffer_reference, scalar) readonly buffer CellLights { uvec2 packedLights[]; };
 
+layout(buffer_reference, scalar) readonly buffer LodCoverage { uint bits[]; };
+
 SectionEntry section(int entry) { return SectionTable(pt.sectionsAddr).e[entry]; }
 
 uint quadIndex(SectionEntry e, int geom, int prim) {
 	uint base = geom == 0 ? 0u : (geom == 1 ? e.cutoutBase : e.transBase);
 	return base + uint(prim >> 1);
+}
+
+// Distant terrain from LodAccel: one opaque geometry, and only the quad infos in memory. LodAccel has the same flag.
+#define LOD_ENTRY (1u << 31)
+#define LOD_COVERAGE_SIZE 256
+
+bool isLod(SectionEntry e) { return (e.packedUV & LOD_ENTRY) != 0u; }
+
+vec3 lodNormal(uvec2 info) {
+	uint face = info.y & 7u;
+	vec3 n = vec3(0);
+	n[face < 2u ? 1 : (face < 4u ? 2 : 0)] = (face & 1u) != 0u ? 1.0 : -1.0;
+	return n;
+}
+
+// Whether real chunk geometry replaces the LOD block behind this point of its surface.
+bool lodCovered(vec3 pos, uvec2 info) {
+	ivec2 chunk = ivec2(floor((pos.xz - lodNormal(info).xz * 0.05) / 16.0)) - pt.lodWindow.xy;
+	if (any(lessThan(chunk, ivec2(0))) || any(greaterThanEqual(chunk, ivec2(LOD_COVERAGE_SIZE)))) return false;
+	uint word = LodCoverage(pt.lodCoverageAddr).bits[chunk.y * (LOD_COVERAGE_SIZE / 32) + (chunk.x >> 5)];
+	return ((word >> uint(chunk.x & 31)) & 1u) != 0u;
+}
+
+// Floats get too coarse for the usual offset far from the camera. Real chunks never reach that far.
+float surfaceOffset(vec3 pos) {
+	return 0.002 + 1e-5 * max(0.0, distance(pos, pt.camPos.xyz) - 512.0);
 }
 
 ivec3 triCorners(int prim) { return (prim & 1) == 0 ? ivec3(0, 1, 2) : ivec3(0, 2, 3); }
@@ -63,7 +91,7 @@ vec2 readUV(SectionEntry e, uint vertex) {
 	return UVs(address).uv[vertex];
 }
 QuadInfos infoBuffer(SectionEntry e) {
-	uint64_t stride = e.packedUV != 0u ? 64ul : 80ul;
+	uint64_t stride = isLod(e) ? 0ul : (e.packedUV != 0u ? 64ul : 80ul);
 	return QuadInfos(e.addr + uint64_t(e.quadCount) * stride);
 }
 
@@ -129,6 +157,10 @@ float candidateAlpha(rayQueryEXT rq, float shadowFootprint, out uvec2 info, out 
 	uint q = quadIndex(e, geom, prim);
 	info = infoBuffer(e).q[q];
 	lod = 0.0;
+	if (isLod(e)) {
+		vec3 pos = rayQueryGetWorldRayOriginEXT(rq) + rayQueryGetWorldRayDirectionEXT(rq) * rayQueryGetIntersectionTEXT(rq, false);
+		return lodCovered(pos, info) ? 0.0 : 1.0;
+	}
 	if ((info.y & skipFlags) != 0u || hasGrassOverlay(e, info)) return 1.0;
 	vec2 uv = hitUV(e, q, prim, rayQueryGetIntersectionBarycentricsEXT(rq, false));
 	uint tex = texId(info);

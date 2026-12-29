@@ -47,7 +47,7 @@ vec3 evaluateBlockLight(PtLight light, PtSurface surface, vec3 ng, vec3 pos, vec
 	if (maxc(contribution) < 1e-6) return vec3(0);
 	vec3 lo = floor(light.pos) - 0.001, hi = floor(light.pos) + 1.001;
 	if ((rrProfile & 2u) != 0u) return contribution;
-	return contribution * shadowTransmission(pos + ng * 0.002, wi, distance, true, lo, hi);
+	return contribution * shadowTransmission(pos + ng * surfaceOffset(pos), wi, distance, true, lo, hi);
 }
 
 vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) {
@@ -67,7 +67,7 @@ vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) 
 		vec3 wi = delta / max(0.001, distance);
 		vec3 value = lightResponse(s, ng, wi, -dir, diffuseOnly) * pt_block_light(light.color, light.level, distance);
 		if (maxc(value) < 1e-6) continue;
-		total += value * shadowTransmission(pos + ng * 0.002, wi, distance, true, light.pos - 0.55, light.pos + 0.55);
+		total += value * shadowTransmission(pos + ng * surfaceOffset(pos), wi, distance, true, light.pos - 0.55, light.pos + 0.55);
 	}
 	return total;
 }

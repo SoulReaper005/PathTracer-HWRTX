@@ -33,6 +33,8 @@ public final class Config {
 	public Denoiser denoiser;
 	public boolean worldGiCache = true;
 	public boolean sampleGiLights = true;
+	/** Trace the distant terrain of Distant Horizons, if that is installed. */
+	public boolean distantHorizons;
 	public boolean hdr;
 	public boolean frameGeneration;
 	public Reflex.Mode reflex = Reflex.Mode.OFF;

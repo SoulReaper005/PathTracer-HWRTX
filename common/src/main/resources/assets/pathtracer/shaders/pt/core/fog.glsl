@@ -98,7 +98,13 @@ void integrateFog(ivec2 cell) {
 		// OMM can classify individual leaf texels as opaque. Only solid terrain may clip a whole fog column.
 		rayQueryInitializeEXT(rq, pt_scene, gl_RayFlagsNoOpaqueEXT, MASK_TERRAIN, pt.camPos.xyz, 0.0, dir, shaftRange);
 		while (rayQueryProceedEXT(rq)) {
-			if (rayQueryGetIntersectionGeometryIndexEXT(rq, false) == 0) rayQueryConfirmIntersectionEXT(rq);
+			if (rayQueryGetIntersectionGeometryIndexEXT(rq, false) != 0) continue;
+			SectionEntry e = section(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false));
+			if (isLod(e)) {
+				uvec2 info = infoBuffer(e).q[quadIndex(e, 0, rayQueryGetIntersectionPrimitiveIndexEXT(rq, false))];
+				if (lodCovered(pt.camPos.xyz + dir * rayQueryGetIntersectionTEXT(rq, false), info)) continue;
+			}
+			rayQueryConfirmIntersectionEXT(rq);
 		}
 		if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT) {
 			visibleDepth = max(0.0, rayQueryGetIntersectionTEXT(rq, true) - 0.002);
