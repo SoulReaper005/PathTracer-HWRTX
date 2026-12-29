@@ -4,7 +4,10 @@
 	"plugin": "dev.pathtracer.mc.compat.SodiumMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"SodiumWorldRendererMixin"
+		"ChunkBuilderMeshingTaskMixin",
+		"RenderSectionManagerMixin",
+		"SodiumWorldRendererMixin",
+		"TextureAtlasAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
