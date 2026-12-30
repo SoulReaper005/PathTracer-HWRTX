@@ -5,6 +5,7 @@
 	"client": [
 		"ChunkSectionsToRenderMixin",
 		"DebugEntryFpsMixin",
+		"FirstPersonHandsAndItemsRendererMixin",
 		"FrontendGpuDeviceAccessor",
 		"GameRendererMixin",
 		"HudMixin",
