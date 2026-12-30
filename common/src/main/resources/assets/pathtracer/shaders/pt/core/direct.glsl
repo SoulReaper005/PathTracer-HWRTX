@@ -42,7 +42,7 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 		vec3 E = pt_sun_irradiance();
 		if (maxc(E) > 0.0 && dot(ng, sd) > 0.0) {
 			vec3 f = lightResponse(s, ng, sd, wo, diffuseOnly);
-			if (maxc(f) > 0.0) L += f * E * shadowTransmission(origin, sd, 8192.0, false, vec3(0), vec3(0), true);
+			if (maxc(f) > 0.0) L += f * E * sunTransmission(origin, sd);
 		}
 		vec3 md = normalize(pt.moonDir.xyz);
 		E = pt_moon_irradiance();
