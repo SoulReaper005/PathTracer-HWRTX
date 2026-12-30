@@ -82,7 +82,8 @@ vec3 sunTransmission(vec3 o, vec3 d) {
 	vec3 transmission = shadowTransmission(o, d, 8192.0, false, vec3(0), vec3(0), true);
 	if (maxc(transmission) <= 0.0) return vec3(0);
 #ifdef PT_VOLUME_CLOUDS
-	transmission *= pt_cloud_shadow(o, d);
+	return transmission * pt_cloud_shadow(o, d);
+#else
+	return transmission * blockCloudShadow(o, d);
 #endif
-	return transmission;
 }

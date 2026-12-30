@@ -26,8 +26,8 @@ layout(local_size_x = 8, local_size_y = 8) in;
 
 #include "pt/core/geometry.glsl"
 #include "pt/core/weather.glsl"
-#include "pt/core/shadows.glsl"
 #include "pt/core/clouds.glsl"
+#include "pt/core/shadows.glsl"
 #include "pt/core/surface.glsl"
 #include "pt/core/lights.glsl"
 #include "pt/core/restir_di.glsl"

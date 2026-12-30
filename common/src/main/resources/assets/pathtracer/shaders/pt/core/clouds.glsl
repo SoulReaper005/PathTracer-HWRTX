@@ -19,6 +19,43 @@ bool cloudFilled(ivec2 cell, out vec3 color) {
 	return t.a > 0.04;
 }
 
+#ifndef PT_CLOUD_SHADOW_STRENGTH
+#define PT_CLOUD_SHADOW_STRENGTH 0.65
+#endif
+
+// Share of a square around the point that clouds cover, with the width of the penumbra in blocks.
+float cloudCoverage(vec2 point, float width) {
+	vec2 c = point / 12.0 - 0.5;
+	ivec2 cell = ivec2(floor(c));
+	vec2 f = clamp((c - vec2(cell) - 0.5) * (12.0 / width) + 0.5, 0.0, 1.0);
+	vec3 color;
+	vec4 filled = vec4(cloudFilled(cell, color), cloudFilled(cell + ivec2(1, 0), color),
+		cloudFilled(cell + ivec2(0, 1), color), cloudFilled(cell + ivec2(1, 1), color));
+	return mix(mix(filled.x, filled.y, f.x), mix(filled.z, filled.w, f.x), f.y);
+}
+
+// Sunlight that passes Minecraft's clouds. Low light crosses several cloud cells, so it takes more samples.
+float blockCloudShadow(vec3 o, vec3 d) {
+	int mode = int(pt.cloudA.w + 0.5);
+	float strength = float(PT_CLOUD_SHADOW_STRENGTH) * smoothstep(0.04, 0.14, d.y);
+	if (mode == 0 || strength <= 0.0) return 1.0;
+	float top = pt.cloudA.z + (mode == 2 ? 4.0 : 0.0);
+	if (o.y >= top) return 1.0;
+
+	float t0 = max(pt.cloudA.z - o.y, 0.0) / d.y, t1 = (top - o.y) / d.y;
+	float across = (t1 - t0) * length(d.xz);
+	int samples = 1 + min(int(ceil(across / 10.0)), 3);
+	float covered = 0.0;
+	for (int i = 0; i < samples; i++) {
+		float t = samples == 1 ? t0 : mix(t0, t1, float(i) / float(samples - 1));
+		vec2 p = o.xz + d.xz * t;
+		// Only clouds that are drawn cast shadows.
+		float visible = 1.0 - smoothstep(0.85, 1.0, distance(p, pt.camPos.xz) / pt.cloudB.w);
+		covered = max(covered, visible * cloudCoverage(p + pt.cloudA.xy, clamp(t * 0.015, 0.5, 8.0)));
+	}
+	return 1.0 - strength * covered;
+}
+
 bool traceClouds(vec3 o, vec3 d, float tMax, out float tHit, out vec3 n, out vec3 color) {
 	int mode = int(pt.cloudA.w + 0.5);
 	if (mode == 0) return false;
