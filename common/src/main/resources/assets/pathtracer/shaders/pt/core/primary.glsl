@@ -134,7 +134,13 @@ SurfacePixel traceScene(vec3 orig, vec3 dir, float angle) {
 #ifdef PT_FULL_RANGE_FOG
 			float viewDistance = pt.lodWindow.z > 0 ? float(pt.lodWindow.z) : max(float(pt.gridOrigin.w), 32.0);
 			float edge = smoothstep(0.72, 1.0, tScene * length(dir.xz) / viewDistance);
-			if (edge > 0.0 && result.directDepth.a > 0.0 && volume.a > 0.0) {
+			bool lodRange = pt.params.z != 0.0 && pt.lodWindow.z > 0;
+			if (lodRange) {
+				// The volume ends at the render distance
+				float haze = fogOpacity(pt.cameraAltitude, dir, max(float(pt.gridOrigin.w), 32.0), tScene);
+				edge = 1.0 - (1.0 - edge) * (1.0 - haze);
+			}
+			if (edge > 0.0 && result.directDepth.a > 0.0 && (volume.a > 0.0 || lodRange)) {
 				air = vec4(pt_sky(dir) * edge, edge);
 			}
 #endif

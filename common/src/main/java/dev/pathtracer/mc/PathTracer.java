@@ -332,9 +332,11 @@ public final class PathTracer {
 			prof.end(pBlas);
 			timers.mark(cb, slot, 2);
 			prof.begin(pLods);
-			// Only the Overworld for now. The other dimensions need emissive LODs and their own fog range.
-			accel.buildLods(cb, slot, camSX, camSZ, frame.dimension == 0, frame);
-			frame.lodDistanceBlocks = accel.lods().instanceCount() == 0 ? 0 : DistantHorizons.distanceBlocks();
+			accel.buildLods(cb, slot, camSX, camSZ, frame);
+			int lodDistance = accel.lods().instanceCount() == 0 ? 0 : DistantHorizons.distanceBlocks();
+			// While the camera stands still, Ray Reconstruction would keep stains of the empty distance on new terrain.
+			if ((lodDistance == 0) != (frame.lodDistanceBlocks == 0)) renderer.resetHistory();
+			frame.lodDistanceBlocks = lodDistance;
 			prof.end(pLods);
 			timers.mark(cb, slot, 3);
 			updateAnchor(cam.pos.x, cam.pos.y, cam.pos.z);

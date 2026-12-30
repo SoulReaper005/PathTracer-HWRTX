@@ -248,9 +248,9 @@ public final class AccelManager implements AutoCloseable {
 	}
 
 	/** Records LOD builds after {@link #buildPending} and picks the LODs that this frame's TLAS gets. */
-	public void buildLods(VkCommandBuffer cb, int slot, int cameraChunkX, int cameraChunkZ, boolean visible, FrameParams frame) {
+	public void buildLods(VkCommandBuffer cb, int slot, int cameraChunkX, int cameraChunkZ, FrameParams frame) {
 		coverage.update(slot, cameraChunkX, cameraChunkZ);
-		lods.build(cb, slot, visible);
+		lods.build(cb, slot);
 		frame.lodOriginX = coverage.originX();
 		frame.lodOriginZ = coverage.originZ();
 		frame.lodCoverageAddress = coverage.address(slot);

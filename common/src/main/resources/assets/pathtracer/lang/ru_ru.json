@@ -72,5 +72,5 @@
   "pathtracer.diffuse_bounces": "Отскоки GI",
   "pathtracer.diffuse_bounces.tooltip": "Сколько раз свет может отразиться. Третий отскок осветляет глубокие тени в помещениях и увеличивает нагрузку на GPU.",
   "pathtracer.distant_horizons": "LOD из Distant Horizons",
-  "pathtracer.distant_horizons.tooltip": "Экспериментально. Трассирует дальний ландшафт Distant Horizons в Верхнем мире, включая воду, с тенями и отражениями. Требует больше видеопамяти."
+  "pathtracer.distant_horizons.tooltip": "Экспериментально. Трассирует дальний ландшафт Distant Horizons, включая воду и лаву, с тенями и отражениями. Требует больше видеопамяти."
 }

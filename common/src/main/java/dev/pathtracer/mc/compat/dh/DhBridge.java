@@ -88,7 +88,7 @@ final class DhBridge {
 
 	private void start(LodAccel lods) {
 		state = State.SWITCHING;
-		DhQuads.readWaterTexture();
+		DhQuads.readTextures();
 		overrideConfig(true);
 		DhApi.Delayed.renderProxy.setRenderDefinitionOverrideAsync(new DhRenderDefinition(lods), NAME).whenComplete((result, error) -> {
 			if (error == null && result.success) {

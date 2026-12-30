@@ -41,13 +41,14 @@ public class MeshRegion implements BlockAndTintGetter {
 	}
 
 	/**
-	 * Water continues into chunks that are not loaded. Next to air its surface would slope down, which opens a gap to
-	 * distant terrain. The section is meshed again when the chunk arrives.
+	 * Water and lava continue into chunks that are not loaded. Next to air their surface would slope down, which opens
+	 * a gap to distant terrain. The section is meshed again when the chunk arrives.
 	 */
-	private BlockPos extendWater(BlockPos pos) {
+	private BlockPos extendFluid(BlockPos pos) {
 		if (missingChunks == 0 || (missingChunks & chunkBit(pos.getX() - minX >> 4, pos.getZ() - minZ >> 4)) == 0) return pos;
 		BlockPos inside = new BlockPos(Math.clamp(pos.getX(), minX, minX + 15), pos.getY(), Math.clamp(pos.getZ(), minZ, minZ + 15));
-		return region.getBlockState(inside).is(Blocks.WATER) ? inside : pos;
+		BlockState state = region.getBlockState(inside);
+		return state.is(Blocks.WATER) || state.is(Blocks.LAVA) ? inside : pos;
 	}
 
 	/**
@@ -88,8 +89,8 @@ public class MeshRegion implements BlockAndTintGetter {
 	@Override public int getBlockTint(BlockPos pos, ColorResolver color) { return region.getBlockTint(insideLoaded(pos), color); }
 	@Override public LevelLightEngine getLightEngine() { return region.getLightEngine(); }
 	@Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) { return region.getBlockEntity(pos); }
-	@Override public BlockState getBlockState(BlockPos pos) { return region.getBlockState(extendWater(pos)); }
-	@Override public FluidState getFluidState(BlockPos pos) { return region.getFluidState(extendWater(pos)); }
+	@Override public BlockState getBlockState(BlockPos pos) { return region.getBlockState(extendFluid(pos)); }
+	@Override public FluidState getFluidState(BlockPos pos) { return region.getFluidState(extendFluid(pos)); }
 	@Override public int getHeight() { return region.getHeight(); }
 	@Override public int getMinY() { return region.getMinY(); }
 }

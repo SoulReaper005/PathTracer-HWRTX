@@ -18,12 +18,17 @@ final class DhQuads {
 	private static final int[] AXIS = {1, 1, 2, 2, 0, 0};
 	/** MATERIAL_WATER in geometry.glsl. */
 	private static final int WATER = 1 << 21;
-	/** FluidRenderer puts the surface of still water at 8/9 of the block minus 0.001. Here it is at the full block. */
-	private static final float WATER_DROP = 1f - (8f / 9f - 0.001f);
+	/** TERRAIN_LAVA in geometry.glsl. The shader makes these quads glow. */
+	private static final int LAVA = 1 << 30;
+	/** FluidRenderer puts the surface of still water and lava at 8/9 of the block minus 0.001. Here it is at the full block. */
+	private static final float FLUID_DROP = 1f - (8f / 9f - 0.001f);
 	private static final Identifier WATER_TEXTURE = Identifier.withDefaultNamespace("textures/block/water_still.png");
+	private static final Identifier LAVA_TEXTURE = Identifier.withDefaultNamespace("textures/block/lava_still.png");
 
 	/** Average brightness of the water texture, which Distant Horizons multiplied into its water colors. */
 	private static int waterBrightness = 178;
+	/** Average color of the lava texture. Distant Horizons takes the first frame alone, which is yellower than the rest. */
+	private static int lavaColor = 0xD55E15;
 
 	private DhQuads() {}
 
@@ -41,6 +46,10 @@ final class DhQuads {
 
 	private static boolean isWater(ByteBuffer source, int base) {
 		return source.get(base + 12) == EDhApiBlockMaterial.WATER.index;
+	}
+
+	private static boolean isLava(ByteBuffer source, int base) {
+		return source.get(base + 12) == EDhApiBlockMaterial.LAVA.index;
 	}
 
 	private static boolean isTranslucent(ByteBuffer source, int base) {
@@ -63,10 +72,11 @@ final class DhQuads {
 			if (face < 0) continue;
 
 			boolean water = isWater(source, base);
-			int top = water && face != 0 ? Math.max(Math.max(corner[1], corner[4]), Math.max(corner[7], corner[10])) : -1;
+			boolean lava = isLava(source, base);
+			int top = (water || lava) && face != 0 ? Math.max(Math.max(corner[1], corner[4]), Math.max(corner[7], corner[10])) : -1;
 			long position = memory + (long) quads * LodAccel.POSITION_BYTES;
 			for (int i = 0; i < 12; i++) {
-				float value = i % 3 == 1 && corner[i] == top ? corner[i] - WATER_DROP : corner[i];
+				float value = i % 3 == 1 && corner[i] == top ? corner[i] - FLUID_DROP : corner[i];
 				MemoryUtil.memPutFloat(position + i * 4L, value);
 			}
 
@@ -78,6 +88,11 @@ final class DhQuads {
 				red = tint(red);
 				green = tint(green);
 				blue = tint(blue);
+			} else if (lava) {
+				info = face | (source.getShort(base + 6) & 15) << 26 | LAVA;
+				red = lavaColor >> 16;
+				green = lavaColor >> 8 & 255;
+				blue = lavaColor & 255;
 			} else {
 				// The block light is light received, not emitted, so it stays out.
 				info = face | (source.getShort(base + 6) & 15) << 26;
@@ -94,26 +109,39 @@ final class DhQuads {
 		return Math.min(255, (color * 255 + waterBrightness / 2) / waterBrightness);
 	}
 
-	/** Averages the first frame in linear light, weighted by alpha, as Distant Horizons does. */
-	static void readWaterTexture() {
-		try (InputStream in = Minecraft.getInstance().getResourceManager().open(WATER_TEXTURE); NativeImage image = NativeImage.read(in)) {
+	static void readTextures() {
+		double[] water = average(WATER_TEXTURE, false);
+		if (water != null) waterBrightness = Math.max(1, srgb((water[0] + water[1] + water[2]) / 3));
+		double[] lava = average(LAVA_TEXTURE, true);
+		if (lava != null) lavaColor = srgb(lava[0]) << 16 | srgb(lava[1]) << 8 | srgb(lava[2]);
+	}
+
+	/** Averages the first frame or all frames in linear light, weighted by alpha, as Distant Horizons does. */
+	private static double[] average(Identifier texture, boolean allFrames) {
+		try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture); NativeImage image = NativeImage.read(in)) {
 			int size = Math.min(image.getWidth(), image.getHeight());
-			double sum = 0, weight = 0;
-			for (int y = 0; y < size; y++) {
-				for (int x = 0; x < size; x++) {
+			int width = allFrames ? image.getWidth() : size, height = allFrames ? image.getHeight() : size;
+			double red = 0, green = 0, blue = 0, weight = 0;
+			for (int y = 0; y < height; y++) {
+				for (int x = 0; x < width; x++) {
 					int argb = image.getPixel(x, y);
 					int alpha = argb >>> 24;
-					sum += alpha * (linear(argb >> 16 & 255) + linear(argb >> 8 & 255) + linear(argb & 255)) / 3;
+					red += alpha * linear(argb >> 16 & 255);
+					green += alpha * linear(argb >> 8 & 255);
+					blue += alpha * linear(argb & 255);
 					weight += alpha;
 				}
 			}
-			if (weight == 0) return;
-			double average = sum / weight;
-			double srgb = average <= 0.0031308 ? average * 12.92 : 1.055 * Math.pow(average, 1 / 2.4) - 0.055;
-			waterBrightness = Math.clamp(Math.round(srgb * 255), 1, 255);
+			return weight == 0 ? null : new double[] {red / weight, green / weight, blue / weight};
 		} catch (Exception e) {
-			PathTracerClient.LOGGER.warn("[pathtracer] cannot read {}, distant water may differ in color: {}", WATER_TEXTURE, e.toString());
+			PathTracerClient.LOGGER.warn("[pathtracer] cannot read {}, its distant color may differ: {}", texture, e.toString());
+			return null;
 		}
+	}
+
+	private static int srgb(double linear) {
+		double value = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
+		return (int) Math.clamp(Math.round(value * 255), 0, 255);
 	}
 
 	private static double linear(int srgb) {

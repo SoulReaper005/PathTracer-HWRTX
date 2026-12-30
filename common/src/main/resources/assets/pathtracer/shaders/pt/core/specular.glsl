@@ -144,6 +144,7 @@ vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel
 			!mirror && (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false, origin);
 		light += entityLighting(surface, ng, pos, direction, false);
 		light += reflectionBounce(pos, ng, surface, pixel, rng, mirror);
+		light = fadeLod(light, hit, origin, direction);
 		radiance += weight * light * (water ? 1.0 - fresnel : vec3(1));
 		weight *= fresnel;
 		if (maxc(weight) < 0.001) break;

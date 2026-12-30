@@ -45,6 +45,7 @@ vec3 sampleDiffusePath(vec3 pos, vec3 ng, PtSurface surface, vec3 wi, uint rng, 
 #elif defined(PT_NETHER_SCATTER)
 		if (pt.params.z == 1.0 && hasSurface) light += pt_nether_scatter(limit);
 #endif
+		if (hasSurface) light = fadeLod(light, hit, origin, wi);
 		if (glass.t > 0.0 && glass.t < limit) throughput *= glassAlongRay(origin, wi, limit);
 		throughput *= surface.albedo * (1.0 - surface.metallic) * (1.0 - surface.f0) * surface.ao;
 		radiance += throughput * light;
@@ -199,6 +200,7 @@ vec3 secondaryRadiance(vec3 origin, vec3 direction, uint rng, bool trainCache, o
 #elif defined(PT_NETHER_SCATTER)
 	if (pt.params.z == 1.0 && hit) radiance += pt_nether_scatter(limit);
 #endif
+	if (hit) radiance = fadeLod(radiance, h, origin, direction);
 	if (glass.t > 0.0 && glass.t < limit) {
 		endpoint = 0xffffffffu;
 		return radiance * glassAlongRay(origin, direction, limit);

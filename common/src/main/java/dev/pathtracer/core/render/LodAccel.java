@@ -201,11 +201,11 @@ public final class LodAccel implements AutoCloseable {
 		submitted = sections;
 	}
 
-	void build(VkCommandBuffer cb, int slot, boolean visible) {
+	void build(VkCommandBuffer cb, int slot) {
 		frame++;
 		compact(cb, slot);
 		buildPending(cb, slot);
-		selectShown(visible ? submitted : List.of());
+		selectShown(submitted);
 		submitted = List.of();
 
 		instances = 0;

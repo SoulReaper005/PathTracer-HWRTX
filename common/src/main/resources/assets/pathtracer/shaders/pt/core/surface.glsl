@@ -38,7 +38,7 @@ PtSurface readLodSurface(vec3 dir, uvec2 info, out vec3 ng, out uint materialKey
 	m.specularTex = unpackUnorm4x8(0xff000a00u);
 	m.tint = vec3((info.x >> 16) & 255u, (info.x >> 8) & 255u, info.x & 255u) / 255.0;
 	m.tbn = mat3(T, cross(ng, T), ng);
-	m.blockLight = 0;
+	m.blockLight = (info.y & TERRAIN_LAVA) != 0u ? 15 : 0;
 	m.layer = 0;
 	m.flags = 0;
 	materialKey = packUnorm4x8(vec4(m.albedo.rgb * m.tint, m.specularTex.r));

@@ -63,6 +63,21 @@ float fogLogRange() {
 #endif
 }
 
+#ifdef PT_FULL_RANGE_FOG
+/** Opacity of the pack's fog between two distances. It leaves out light, so it traces no rays. */
+float fogOpacity(float altitude, vec3 dir, float from, float to) {
+	const int STEPS = 8;
+	float span = (to - from) / float(STEPS);
+	if (span <= 0.0) return 0.0;
+	float density = 0.0;
+	for (int i = 0; i < STEPS; ++i) {
+		float mid = from + (float(i) + 0.5) * span;
+		density += max(pt_fog_medium(altitude + dir.y * mid, mid, 0.0, vec3(0), vec3(0), dir).a, 0.0);
+	}
+	return 1.0 - exp(-density * span);
+}
+#endif
+
 void integrateFog(ivec2 cell) {
 	ivec2 size = fogGridSize();
 	if (any(greaterThanEqual(cell, size))) return;
@@ -263,3 +278,13 @@ vec4 sampleFog(float depth, vec2 sampleCenter) {
 	return mix(fogPlane(cell, fract(uv), z - 1, size), fogPlane(cell, fract(uv), z, size), layer - float(z));
 }
 #endif
+
+// Nether rays that leave the loaded terrain used to end in the sky. Distant LODs fade back into it.
+vec3 fadeLod(vec3 light, Hit hit, vec3 origin, vec3 dir) {
+#if PT_VOLUMETRIC_FOG && defined(PT_FULL_RANGE_FOG)
+	if (pt.params.z == 1.0 && pt.fogAddress != uint64_t(0) && isLod(section(hit.entry))) {
+		return mix(light, pt_sky(dir), fogOpacity(pt.cameraAltitude + origin.y - pt.camPos.y, dir, 0.0, hit.t));
+	}
+#endif
+	return light;
+}
