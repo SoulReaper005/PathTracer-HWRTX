@@ -50,6 +50,14 @@ vec3 evaluateBlockLight(PtLight light, PtSurface surface, vec3 ng, vec3 pos, vec
 	return contribution * shadowTransmission(pos + ng * surfaceOffset(pos), wi, distance, true, lo, hi);
 }
 
+// The holder's body casts no shadow from its own light, but terrain that close still does.
+vec3 heldLightTransmission(PtLight light, vec3 o, vec3 d, float distance) {
+	vec3 seen = shadowTransmission(o, d, distance, false, vec3(0), vec3(0), false, MASK_TERRAIN);
+	if (maxc(seen) <= 0.0) return vec3(0);
+	return seen * shadowTransmission(o, d, distance, true, light.pos - light.shadowFree, light.pos + light.shadowFree, false,
+		MASK_SHADOW & ~MASK_TERRAIN);
+}
+
 vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) {
 	if (pt.dynamicLightCount == 0u) return vec3(0);
 	vec3 total = vec3(0);
@@ -67,7 +75,9 @@ vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) 
 		vec3 wi = delta / max(0.001, distance);
 		vec3 value = lightResponse(s, ng, wi, -dir, diffuseOnly) * pt_block_light(light.color, light.level, distance);
 		if (maxc(value) < 1e-6) continue;
-		total += value * shadowTransmission(pos + ng * surfaceOffset(pos), wi, distance, true, light.pos - 0.55, light.pos + 0.55);
+		vec3 origin = pos + ng * surfaceOffset(pos);
+		total += value * (light.shadowFree > 0.0 ? heldLightTransmission(light, origin, wi, distance)
+			: shadowTransmission(origin, wi, distance, true, light.pos - 0.55, light.pos + 0.55));
 	}
 	return total;
 }

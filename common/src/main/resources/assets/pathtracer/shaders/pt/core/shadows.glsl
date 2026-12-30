@@ -9,7 +9,7 @@ float waterCaustics(vec2 point) {
 	return 0.76 + 1.65 * mix(a, b, fract(time));
 }
 
-vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreMin, vec3 ignoreMax, bool sunlight) {
+vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreMin, vec3 ignoreMax, bool sunlight, uint mask) {
 	rayQueryEXT rq;
 	bool localLight = useIgnore;
 	if ((tracePass == PASS_TRACE_PRIMARY || tracePass == PASS_RR_CACHE_MISSES) && useIgnore) {
@@ -24,7 +24,6 @@ vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreM
 		}
 	}
 	uint flags = useIgnore ? gl_RayFlagsNoOpaqueEXT : gl_RayFlagsTerminateOnFirstHitEXT;
-	uint mask = tracePass == PASS_INTEGRATE_FOG && !localLight ? MASK_TERRAIN : MASK_SHADOW;
 	rayQueryInitializeEXT(rq, pt_scene, flags, mask, o, 0.0, d, tMax);
 	vec3 transmission = vec3(1);
 	float waterDistance = 8192.0;
@@ -68,6 +67,11 @@ vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreM
 		transmission *= mix(1.0, waterCaustics(o.xz + d.xz * waterDistance), weight);
 	}
 	return transmission;
+}
+
+vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreMin, vec3 ignoreMax, bool sunlight) {
+	uint mask = tracePass == PASS_INTEGRATE_FOG && !useIgnore ? MASK_TERRAIN : MASK_SHADOW;
+	return shadowTransmission(o, d, tMax, useIgnore, ignoreMin, ignoreMax, sunlight, mask);
 }
 
 vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreMin, vec3 ignoreMax) {

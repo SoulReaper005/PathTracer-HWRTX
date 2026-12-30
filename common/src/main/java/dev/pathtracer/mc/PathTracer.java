@@ -10,7 +10,9 @@ import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import dev.pathtracer.core.render.AccelManager;
 import dev.pathtracer.core.render.CutoutAtlas;
 import dev.pathtracer.core.render.DlssMode;
+import dev.pathtracer.core.render.DynamicLights;
 import dev.pathtracer.mc.entity.EntityCapture;
+import dev.pathtracer.mc.entity.HeldLights;
 import dev.pathtracer.core.render.FrameGeneration;
 import dev.pathtracer.core.render.FrameParams;
 import dev.pathtracer.core.render.LightGrid;
@@ -373,6 +375,7 @@ public final class PathTracer {
 					frame.endFlash.set(flash.getXAngle(), flash.getYAngle(), intensity);
 				}
 			}
+			HeldLights.collect(level, cam.pos, cam.isFirstPerson ? mc.getCameraEntity() : null, mc.getDeltaTracker(), capture);
 			entities.upload(cb, slot, capture, !noEntities, frame.rayReconstruction, ax, ay, az);
 			prof.end(pDynamic);
 			prof.begin(pTlas);
@@ -993,7 +996,7 @@ public final class PathTracer {
 		o.addProperty("tone_mapping", !config.effectiveOption(pack, "PT_TONE_MAPPING", "1").equals("0"));
 		o.addProperty("weather_traced", frame.weather);
 		o.addProperty("underwater", frame.underwater);
-		o.addProperty("entity_lights", EntityCapture.get().emitters.size() / 6);
+		o.addProperty("entity_lights", EntityCapture.get().emitters.size() / DynamicLights.EMITTER_FLOATS);
 		o.addProperty("world_gi_cache", config.worldGiCache);
 		o.addProperty("half_res_rr_gi", config.halfResRrGi);
 		o.addProperty("sample_gi_lights", config.sampleGiLights);

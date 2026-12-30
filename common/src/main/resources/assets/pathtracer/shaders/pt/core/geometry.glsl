@@ -44,7 +44,7 @@ layout(buffer_reference, scalar) readonly buffer Positions { vec3 p[]; };
 layout(buffer_reference, scalar) readonly buffer UVs { vec2 uv[]; };
 layout(buffer_reference, scalar) readonly buffer PackedUVs { uint uv[]; };
 layout(buffer_reference, scalar) readonly buffer QuadInfos { uvec2 q[]; };
-struct PtLight { vec3 pos; float level; vec3 color; float pad; };
+struct PtLight { vec3 pos; float level; vec3 color; float shadowFree; };
 layout(buffer_reference, scalar) readonly buffer Lights { PtLight l[]; };
 layout(buffer_reference, scalar) readonly buffer EntityBuckets { uint entries[]; };
 layout(buffer_reference, scalar) readonly buffer Cells { uvec4 c[]; };

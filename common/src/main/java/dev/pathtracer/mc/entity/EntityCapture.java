@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
+import dev.pathtracer.core.render.DynamicLights;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -36,6 +37,7 @@ import java.util.Locale;
 public final class EntityCapture {
 	public static final int FLAG_EMISSIVE = 1 << 6;
 	public static final int MAX_TEXTURES = 1024;
+	private static final int ENTITY_LIGHT_LEVEL = 7;
 	private static final int FULLBRIGHT = 0xF000F0;
 	private static final int FLAG_BUBBLE = 1 << 25;
 	private static final int FLAG_SUSPENDED_PARTICLE = 1 << 30;
@@ -135,6 +137,7 @@ public final class EntityCapture {
 	public final Quads nonCasters = new Quads();
 	public final Quads playerModel = new Quads();
 
+	/** Eight values per light: position relative to the camera, level, color, and how far around it entities cast no shadow (0 = default). */
 	public final FloatArrayList emitters = new FloatArrayList();
 	private final SubmitNodeStorage playerSubmits = new SubmitNodeStorage();
 	private final PoseStack playerPose = new PoseStack();
@@ -384,22 +387,24 @@ public final class EntityCapture {
 				crystalBeam, emitterColor, SkinLayer.of(path));
 	}
 
-	private void addEmitter(float x, float y, float z, int color) {
+	void addEmitter(float x, float y, float z, int level, int color, float shadowFree) {
 		float r = ((color >> 16) & 255) / 255f, g = ((color >> 8) & 255) / 255f, b = (color & 255) / 255f;
 
-		for (int i = 0; i < emitters.size(); i += 6) {
+		for (int i = 0; i < emitters.size(); i += DynamicLights.EMITTER_FLOATS) {
 			float px = emitters.getFloat(i), py = emitters.getFloat(i + 1), pz = emitters.getFloat(i + 2);
 			float dx = x - px, dy = y - py, dz = z - pz;
 			if (dx * dx + dy * dy + dz * dz < 1.0f
-					&& emitters.getFloat(i + 3) == r && emitters.getFloat(i + 4) == g && emitters.getFloat(i + 5) == b) return;
+					&& shadowFree == 0 && emitters.getFloat(i + 4) == r && emitters.getFloat(i + 5) == g && emitters.getFloat(i + 6) == b) return;
 		}
 
 		emitters.add(x);
 		emitters.add(y);
 		emitters.add(z);
+		emitters.add(level);
 		emitters.add(r);
 		emitters.add(g);
 		emitters.add(b);
+		emitters.add(shadowFree);
 	}
 
 	static String typeName(RenderType type) {
@@ -475,7 +480,7 @@ public final class EntityCapture {
 			if (info.emitterColor != 0 && (info.target != nonCasters || emissive)) {
 				addEmitter((vx[0] + vx[1] + vx[2] + vx[3]) * 0.25f,
 						(vy[0] + vy[1] + vy[2] + vy[3]) * 0.25f,
-						(vz[0] + vz[1] + vz[2] + vz[3]) * 0.25f, info.emitterColor);
+						(vz[0] + vz[1] + vz[2] + vz[3]) * 0.25f, ENTITY_LIGHT_LEVEL, info.emitterColor, 0);
 			}
 			q.info.add(color0);
 			int flags = (1 << 4) | (emissive ? FLAG_EMISSIVE : 0) | ((info.texIndex & 0xFFF) << 8)
