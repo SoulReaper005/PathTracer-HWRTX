@@ -173,6 +173,14 @@ void integrateFog(ivec2 cell) {
 		} else if (maxc(energy) > 0.0001) {
 			incident = energy * shadowTransmission(pos, axis, 8192.0, false, vec3(0), vec3(0));
 		}
+		// Cloud shadows are wide, so one sample per slice is enough.
+		if (maxc(incident) > 0.0) {
+			float clouds = cloudShadow(pos, axis);
+			incident *= clouds;
+#ifdef PT_SHAFT_SAMPLE
+			shaftIncident *= clouds;
+#endif
+		}
 		vec3 local = vec3(0);
 		if (pt.params.z == 1.0) {
 			float span = min(end, min(48.0, visibleDepth)) - start;

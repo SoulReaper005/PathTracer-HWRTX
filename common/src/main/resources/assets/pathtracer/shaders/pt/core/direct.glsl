@@ -42,13 +42,13 @@ vec3 directLight(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool skipGridEmission
 		vec3 E = pt_sun_irradiance();
 		if (maxc(E) > 0.0 && dot(ng, sd) > 0.0) {
 			vec3 f = lightResponse(s, ng, sd, wo, diffuseOnly);
-			if (maxc(f) > 0.0) L += f * E * sunTransmission(origin, sd);
+			if (maxc(f) > 0.0) L += f * E * celestialTransmission(origin, sd, true);
 		}
 		vec3 md = normalize(pt.moonDir.xyz);
 		E = pt_moon_irradiance();
 		if (maxc(E) > 0.0 && dot(ng, md) > 0.0) {
 			vec3 f = lightResponse(s, ng, md, wo, diffuseOnly);
-			if (maxc(f) > 0.0) L += f * E * shadowTransmission(origin, md, 8192.0, false, vec3(0), vec3(0));
+			if (maxc(f) > 0.0) L += f * E * celestialTransmission(origin, md, false);
 		}
 	}
 

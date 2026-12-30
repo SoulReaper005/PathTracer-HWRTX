@@ -30,6 +30,8 @@
   "pathtracer.pack.option.SUN_INTENSITY.description": "Яркость прямого солнечного света.",
   "pathtracer.pack.option.MOON_INTENSITY": "Яркость луны",
   "pathtracer.pack.option.MOON_INTENSITY.description": "Яркость прямого лунного света.",
+  "pathtracer.pack.option.PT_CLOUD_SHADOW_STRENGTH": "Тени облаков",
+  "pathtracer.pack.option.PT_CLOUD_SHADOW_STRENGTH.description": "Определяет, какую часть солнечного и лунного света задерживают облака. Ноль отключает тени.",
   "pathtracer.pack.option.BLOCK_LIGHT_INTENSITY": "Свет блоков",
   "pathtracer.pack.option.BLOCK_LIGHT_INTENSITY.description": "Яркость света от ближайших блоков.",
   "pathtracer.pack.option.EMISSION_INTENSITY": "Свечение",

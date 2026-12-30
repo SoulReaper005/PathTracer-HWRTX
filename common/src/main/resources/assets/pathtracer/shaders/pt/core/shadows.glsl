@@ -77,13 +77,20 @@ vec3 shadowTransmission(vec3 o, vec3 d, float tMax, bool useIgnore, vec3 ignoreM
 
 float maxc(vec3 v) { return max(v.x, max(v.y, v.z)); }
 
-// Clouds are only here, since every inlined shadow ray would otherwise carry their code, which can overflow the shader compiler.
-vec3 sunTransmission(vec3 o, vec3 d) {
-	vec3 transmission = shadowTransmission(o, d, 8192.0, false, vec3(0), vec3(0), true);
-	if (maxc(transmission) <= 0.0) return vec3(0);
-#ifdef PT_VOLUME_CLOUDS
-	return transmission * pt_cloud_shadow(o, d);
+// Sunlight or moonlight that passes the clouds.
+float cloudShadow(vec3 o, vec3 d) {
+#ifndef PT_VOLUME_CLOUDS
+	return blockCloudShadow(o, d);
 #else
-	return transmission * blockCloudShadow(o, d);
+#ifdef PT_COARSE_CLOUD_SHADOW
+	if (tracePass != PASS_TRACE_PRIMARY) return PT_COARSE_CLOUD_SHADOW(o, d);
 #endif
+	return pt_cloud_shadow(o, d);
+#endif
+}
+
+// Clouds are only here, since every inlined shadow ray would otherwise carry their code, which can overflow the shader compiler.
+vec3 celestialTransmission(vec3 o, vec3 d, bool sunlight) {
+	vec3 transmission = shadowTransmission(o, d, 8192.0, false, vec3(0), vec3(0), sunlight);
+	return maxc(transmission) > 0.0 ? transmission * cloudShadow(o, d) : vec3(0);
 }

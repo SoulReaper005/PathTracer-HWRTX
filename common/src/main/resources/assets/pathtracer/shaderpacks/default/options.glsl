@@ -2,6 +2,7 @@
 #define PT_SKY_LIGHT_PERCENT 200 // [100..300] Sky bounce brightness | Scales diffuse light from the sky and clouds, in percent.
 #define SUN_INTENSITY 6.0 // [0..20] Sun intensity | Brightness of direct sunlight.
 #define MOON_INTENSITY 0.08 // [0..1] Moon intensity | Brightness of direct moonlight.
+#define PT_CLOUD_SHADOW_STRENGTH 0.65 // [0..1] Cloud shadows | How much sunlight and moonlight clouds block. Set to zero to disable.
 #define BLOCK_LIGHT_INTENSITY 4.0 // [0..40] Block light | Brightness of light from nearby blocks.
 #define EMISSION_INTENSITY 2.0 // [0..20] Emission | Brightness of emissive materials.
 #define NETHER_AMBIENT 4.0 // [0..20] Nether ambient | Scales the ambient light Minecraft defines for the Nether. Set to zero to disable.
