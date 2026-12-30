@@ -25,7 +25,15 @@ final class SectionSnapshots {
 		}
 
 		var region = new RenderSectionRegion(level, sx - 1, sy - 1, sz - 1, sections);
-		return MeshRegion.Factory.INSTANCE.create(level, sx, sy, sz, region);
+		MeshRegion result = MeshRegion.Factory.INSTANCE.create(level, sx, sy, sz, region);
+		int missing = 0;
+		for (int dz = -1; dz <= 1; dz++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				if (!level.getChunkSource().hasChunk(sx + dx, sz + dz)) missing |= MeshRegion.chunkBit(dx, dz);
+			}
+		}
+		result.setMissingChunks(sx, sz, missing);
+		return result;
 	}
 
 	private SectionCopy copy(ClientLevel level, int x, int y, int z) {

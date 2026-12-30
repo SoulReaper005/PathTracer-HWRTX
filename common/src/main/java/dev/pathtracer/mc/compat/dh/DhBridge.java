@@ -3,6 +3,7 @@ package dev.pathtracer.mc.compat.dh;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiLodShading;
 import com.seibel.distanthorizons.api.enums.config.EDhApiRenderingApi;
+import com.seibel.distanthorizons.api.enums.rendering.EDhApiTransparency;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;
 import com.seibel.distanthorizons.api.methods.events.DhApiEventRegister;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderCleanupEvent;
@@ -87,6 +88,7 @@ final class DhBridge {
 
 	private void start(LodAccel lods) {
 		state = State.SWITCHING;
+		DhQuads.readWaterTexture();
 		overrideConfig(true);
 		DhApi.Delayed.renderProxy.setRenderDefinitionOverrideAsync(new DhRenderDefinition(lods), NAME).whenComplete((result, error) -> {
 			if (error == null && result.success) {
@@ -125,6 +127,8 @@ final class DhBridge {
 		override(graphics.lodShading(), EDhApiLodShading.DISABLED, on);
 		// Rays also reach what is off screen.
 		override(graphics.disableFrustumCulling(), true, on);
+		// Without it there is no seabed below the water.
+		override(graphics.transparency(), EDhApiTransparency.COMPLETE, on);
 		// Textured LODs carry only a tint in their colors.
 		override(graphics.texture().texturesEnabled(), false, on);
 	}

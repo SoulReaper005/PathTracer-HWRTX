@@ -41,6 +41,7 @@ public final class LodAccel implements AutoCloseable {
 
 	/** One vertex buffer's worth of quads. All methods belong to the render thread. */
 	public final class Mesh {
+		private final int mask;
 		private long upload;
 		private int uploadCapacity;
 		private int quadCount;
@@ -51,6 +52,10 @@ public final class LodAccel implements AutoCloseable {
 		private long compactedBytesSaved;
 		private Section section;
 		private boolean released;
+
+		private Mesh(boolean translucent) {
+			mask = translucent ? AccelManager.MASK_LOD_TRANSLUCENT : AccelManager.MASK_TERRAIN;
+		}
 
 		/**
 		 * Takes ownership of memory from MemoryUtil that holds {@code capacity} quads of positions (four vec3 each),
@@ -103,6 +108,7 @@ public final class LodAccel implements AutoCloseable {
 			ring.retire(info);
 			retireBlas(blas, blasBuffer);
 			builtQuads -= quadCount;
+			if (mask == AccelManager.MASK_LOD_TRANSLUCENT) translucentQuads -= quadCount;
 			infoBytes -= info.size;
 			blasBytes -= blasBuffer.size;
 			savedBytes -= compactedBytesSaved;
@@ -165,7 +171,7 @@ public final class LodAccel implements AutoCloseable {
 	private long frame;
 	private int revision;
 	private int instances;
-	private long shownQuads, pendingQuads, builtQuads, infoBytes, blasBytes, savedBytes;
+	private long shownQuads, pendingQuads, builtQuads, translucentQuads, infoBytes, blasBytes, savedBytes;
 	private boolean closed;
 
 	LodAccel(VkCtx ctx, FrameRing ring, Buf indexBuffer, LodCoverage coverage) {
@@ -185,8 +191,9 @@ public final class LodAccel implements AutoCloseable {
 		}
 	}
 
-	public Mesh createMesh() {
-		return new Mesh();
+	/** Shadow and fog rays pass through translucent meshes. All other rays hit both kinds. */
+	public Mesh createMesh(boolean translucent) {
+		return new Mesh(translucent);
 	}
 
 	/** Sets what the coming frame shows. Without a call, that frame shows no LODs. */
@@ -331,6 +338,7 @@ public final class LodAccel implements AutoCloseable {
 				scratchBytes += Vk.alignUp(sizes.buildScratchSize(), ctx.asScratchAlignment);
 				mesh.revision = revision = revision == Integer.MAX_VALUE ? 1 : revision + 1;
 				builtQuads += mesh.quadCount;
+				if (mesh.mask == AccelManager.MASK_LOD_TRANSLUCENT) translucentQuads += mesh.quadCount;
 				infoBytes += mesh.info.size;
 				blasBytes += mesh.blasBuffer.size;
 			}
@@ -435,7 +443,7 @@ public final class LodAccel implements AutoCloseable {
 				MemoryUtil.memPutFloat(instance + 12, section.minX - anchorX);
 				MemoryUtil.memPutFloat(instance + 28, section.minY - anchorY);
 				MemoryUtil.memPutFloat(instance + 44, section.minZ - anchorZ);
-				MemoryUtil.memPutInt(instance + 48, (index & 0xFFFFFF) | AccelManager.MASK_TERRAIN << 24);
+				MemoryUtil.memPutInt(instance + 48, (index & 0xFFFFFF) | mesh.mask << 24);
 				MemoryUtil.memPutInt(instance + 52, flags << 24);
 				MemoryUtil.memPutLong(instance + 56, mesh.blasAddress);
 				index++;
@@ -484,6 +492,11 @@ public final class LodAccel implements AutoCloseable {
 
 	public long builtQuads() {
 		return builtQuads;
+	}
+
+	/** The part of {@link #builtQuads} in translucent meshes. */
+	public long translucentQuads() {
+		return translucentQuads;
 	}
 
 	public long pendingQuads() {

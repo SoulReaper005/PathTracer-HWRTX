@@ -44,6 +44,6 @@
   "pathtracer.half_res_rr_gi.tooltip": "Trace one diffuse sample per 2×2 pixels. Improves performance but small lighting details may flicker.",
   "pathtracer.diffuse_bounces": "Diffuse Bounces",
   "pathtracer.diffuse_bounces.tooltip": "How many times light can bounce. A third bounce brightens deep indoor shadows and increases GPU work.",
-  "pathtracer.distant_horizons": "Distant Horizons LODs (experimental)",
-  "pathtracer.distant_horizons.tooltip": "Path traces the distant terrain of Distant Horizons in the Overworld, with shadows and reflections. Distant water is not shown yet. Uses more video memory."
+  "pathtracer.distant_horizons": "Distant Horizons LODs",
+  "pathtracer.distant_horizons.tooltip": "Experimental. Path traces the distant terrain of Distant Horizons in the Overworld, including water, with shadows and reflections. Uses more video memory."
 }

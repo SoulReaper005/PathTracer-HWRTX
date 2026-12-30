@@ -115,6 +115,7 @@ final class FrameStatistics {
 		o.addProperty("meshes", lods.meshCount());
 		o.addProperty("quads_shown", lods.shownQuads());
 		o.addProperty("quads_built", lods.builtQuads());
+		o.addProperty("quads_translucent", lods.translucentQuads());
 		o.addProperty("quads_pending", lods.pendingQuads());
 		o.addProperty("covered_chunks", accel.coverage().coveredChunks());
 		o.addProperty("quad_info_bytes", bytes[0]);

@@ -68,7 +68,8 @@ void renderWaterClouds(ivec2 hp, ivec2 size) {
 	vec3 ray = cameraDirectionAt(2 * hp, pt.invViewProj, jitter);
 	if (ray.y >= -1e-6) return;
 	float depth = planeY / ray.y;
-	vec3 origin = pt.camPos.xyz + ray * depth + vec3(0, 0.002, 0);
+	vec3 origin = pt.camPos.xyz + ray * depth;
+	origin.y += surfaceOffset(origin);
 	float plane = pt.cameraAltitude + planeY;
 	float first;
 	vec3 color;
@@ -88,7 +89,7 @@ bool sampleWaterCloud(ivec2 pixel, vec3 origin, vec3 direction, float limit, out
 	vec2 pos = (vec2(pixel) - 0.5 - waterCloudPhase(pt.frameIndex)) * 0.5;
 	ivec2 base = ivec2(floor(pos));
 	vec2 f = fract(pos);
-	float plane = pt.cameraAltitude + origin.y - pt.camPos.y - 0.002;
+	float plane = pt.cameraAltitude + origin.y - pt.camPos.y - surfaceOffset(origin);
 	float sum = 0.0;
 	float hits = 0.0;
 	float path = 0.0;

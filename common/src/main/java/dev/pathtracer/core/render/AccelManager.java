@@ -27,7 +27,8 @@ public final class AccelManager implements AutoCloseable {
 
 	public static final int MAX_QUADS = 1 << 18;
 
-	public static final int MASK_TERRAIN = 0x01, MASK_CASTERS = 0x02, MASK_NON_CASTERS = 0x04, MASK_FIRST_PERSON_PLAYER = 0x08;
+	public static final int MASK_TERRAIN = 0x01, MASK_CASTERS = 0x02, MASK_NON_CASTERS = 0x04, MASK_FIRST_PERSON_PLAYER = 0x08,
+			MASK_LOD_TRANSLUCENT = 0x10;
 	public static final int SECTION_ENTRY_BYTES = 24;
 
 	private static final Integer OMM_RANGE_OVERRIDE = Integer.getInteger("luxelwave.ommRange");

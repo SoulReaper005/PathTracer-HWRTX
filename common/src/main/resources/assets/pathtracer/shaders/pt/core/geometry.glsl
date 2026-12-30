@@ -18,10 +18,12 @@ const bool ptToneMapping = bool(PT_TONE_MAPPING);
 #endif
 #define PT_ALPHA_CUTOFF 0.1
 #define MASK_TERRAIN 0x01
-#define MASK_SCENE 0x03
+#define MASK_LOD_TRANSLUCENT 0x10
+#define MASK_SOLID_SCENE 0x03
+#define MASK_SCENE (MASK_SOLID_SCENE | MASK_LOD_TRANSLUCENT)
 #define MASK_PLAYER 0x08
 #define MASK_REFLECTION (MASK_SCENE | MASK_PLAYER)
-#define MASK_SHADOW MASK_REFLECTION
+#define MASK_SHADOW (MASK_SOLID_SCENE | MASK_PLAYER)
 #define MASK_OVERLAY 0x04
 #define MATERIAL_GLASS (1u << 20)
 #define MATERIAL_WATER (1u << 21)
@@ -58,6 +60,7 @@ uint quadIndex(SectionEntry e, int geom, int prim) {
 }
 
 // Distant terrain from LodAccel: one opaque geometry, and only the quad infos in memory. LodAccel has the same flag.
+// Water and other translucent blocks are in instances of their own, which shadow and fog rays skip through the mask.
 #define LOD_ENTRY (1u << 31)
 #define LOD_COVERAGE_SIZE 256
 

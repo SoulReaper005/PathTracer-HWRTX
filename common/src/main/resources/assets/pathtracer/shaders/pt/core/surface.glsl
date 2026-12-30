@@ -32,7 +32,8 @@ PtSurface readLodSurface(vec3 dir, uvec2 info, out vec3 ng, out uint materialKey
 	vec3 T = normalize(abs(ng.y) < 0.99 ? cross(vec3(0, 1, 0), ng) : cross(vec3(1, 0, 0), ng));
 
 	PtMaterialInput m;
-	m.albedo = vec4(1);
+	// The average brightness of the water texture, 1 for everything else
+	m.albedo = vec4(vec3(float(info.x >> 24) / 255.0), 1);
 	m.normalTex = unpackUnorm4x8(0xffff8080u);
 	m.specularTex = unpackUnorm4x8(0xff000a00u);
 	m.tint = vec3((info.x >> 16) & 255u, (info.x >> 8) & 255u, info.x & 255u) / 255.0;
@@ -40,7 +41,7 @@ PtSurface readLodSurface(vec3 dir, uvec2 info, out vec3 ng, out uint materialKey
 	m.blockLight = 0;
 	m.layer = 0;
 	m.flags = 0;
-	materialKey = packUnorm4x8(vec4(m.tint, m.specularTex.r));
+	materialKey = packUnorm4x8(vec4(m.albedo.rgb * m.tint, m.specularTex.r));
 	return pt_material(m);
 }
 

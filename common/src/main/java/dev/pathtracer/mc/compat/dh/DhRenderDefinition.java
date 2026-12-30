@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A renderer for Distant Horizons that draws nothing. It hands the opaque terrain to the path tracer, which does its own
+ * A renderer for Distant Horizons that draws nothing. It hands the terrain to the path tracer, which does its own
  * fog, occlusion, fading and antialiasing. Distant Horizons does not check for missing parts, so each is an empty one.
  */
 final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
@@ -33,7 +33,7 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 	}
 
 	private void renderTerrain(EDhApiTerrainRenderPass pass, IDhApiReadOnlyList<? extends IDhApiTerrainBufferContainer> containers) {
-		// Every pass gets the same list, and each section holds the quads of both opaque passes.
+		// Every pass gets the same list, and each section holds the quads of all passes.
 		if (pass != EDhApiTerrainRenderPass.OPAQUE) return;
 		List<LodAccel.Section> sections = new ArrayList<>(containers.size());
 		for (int i = 0; i < containers.size(); i++) {
@@ -52,6 +52,7 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 				List<LodAccel.Mesh> meshes = new ArrayList<>();
 				collect(container.getVboOpaqueWrappers(), meshes);
 				collect(container.getVboWithoutSsaoWrappers(), meshes);
+				collect(container.getVboTransparentWrappers(), meshes);
 				var corner = container.getMinCornerBlockPos();
 				section = new LodAccel.Section(corner.x, corner.y, corner.z, SECTION_COLUMNS << container.getDetailLevel(), meshes);
 			}
@@ -59,7 +60,11 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 		}
 
 		private static void collect(IDhApiVertexBufferWrapper[] buffers, List<LodAccel.Mesh> meshes) {
-			for (var buffer : buffers) if (buffer instanceof VertexBuffer vertices) meshes.add(vertices.mesh);
+			for (var buffer : buffers) {
+				if (!(buffer instanceof VertexBuffer vertices)) continue;
+				meshes.add(vertices.solid);
+				meshes.add(vertices.translucent);
+			}
 		}
 
 		@Override
@@ -69,18 +74,20 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 		public void close() {}
 	}
 
+	/** Has two meshes because Distant Horizons also puts some water into its opaque buffers. */
 	private static final class VertexBuffer implements IDhApiVertexBufferWrapper {
-		private final LodAccel.Mesh mesh;
+		private final LodAccel.Mesh solid, translucent;
 		private int vertexCount;
 
-		VertexBuffer(LodAccel.Mesh mesh) {
-			this.mesh = mesh;
+		VertexBuffer(LodAccel lods) {
+			solid = lods.createMesh(false);
+			translucent = lods.createMesh(true);
 		}
 
 		@Override
 		public void uploadVertexBuffer(ByteBuffer vertices, int count) {
 			vertexCount = count;
-			DhQuads.upload(vertices, count, mesh);
+			DhQuads.upload(vertices, count, solid, translucent);
 		}
 
 		@Override
@@ -93,7 +100,8 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 
 		@Override
 		public void close() {
-			mesh.release();
+			solid.release();
+			translucent.release();
 		}
 	}
 
@@ -265,7 +273,7 @@ final class DhRenderDefinition extends AbstractDhApiRenderDefinition {
 
 	@Override
 	public IDhApiVertexBufferWrapper createVboWrapper(String name) {
-		return new VertexBuffer(lods.createMesh());
+		return new VertexBuffer(lods);
 	}
 
 	@Override

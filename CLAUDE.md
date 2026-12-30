@@ -8,6 +8,7 @@
 - **GPU Target:** NVIDIA GeForce RTX 5090 (hardware `VK_KHR_ray_query` + `VK_KHR_acceleration_structure`)
 - **Graphics Backend:** `fabric/build.gradle` and `neoforge/build.gradle` already pass `--graphicsBackend vulkan` to the dev clients.
 - **Validation Note:** `VK_KHR_dynamic_rendering` is required alongside `VK_KHR_maintenance5` for Vulkan validation on MC's Vulkan 1.2 device.
+- **External VUIDs:** with Distant Horizons 3.5.0 installed, `VUID-VkBufferCopy-size-01988` and `VUID-vkDestroyDevice-device-05137` come from that mod itself, also with our LOD setting off. Do not chase them. Any other VUID still counts as ours.
 - **Baseline Status:** Builds cleanly with zero `VUID-` validation errors on Fabric and NeoForge, each with and without Sodium, including HDR (scRGB), Reflex (`On + Boost`), 2× frame gen, DLSS/DLAA, native Sodium UI, skipped duplicate meshing, and Nether ambient/shadow-lift lighting.
 
 ## Module Layout
