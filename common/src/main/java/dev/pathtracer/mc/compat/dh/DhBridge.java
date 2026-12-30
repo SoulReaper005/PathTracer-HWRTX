@@ -38,6 +38,7 @@ final class DhBridge {
 			return null;
 		}
 
+		DhEmitters.register();
 		DhBridge bridge = new DhBridge();
 		DhApiEventRegister.on(DhApiBeforeRenderSetupEvent.class, new DhApiBeforeRenderSetupEvent() {
 			@Override

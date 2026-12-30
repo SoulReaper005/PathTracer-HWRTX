@@ -20,6 +20,8 @@ final class DhQuads {
 	private static final int WATER = 1 << 21;
 	/** TERRAIN_LAVA in geometry.glsl. The shader makes these quads glow. */
 	private static final int LAVA = 1 << 30;
+	/** LOD_EMISSIVE in geometry.glsl. Kept apart from lava, whose bounce light the shader amplifies in the Overworld. */
+	private static final int EMISSIVE = 1 << 6;
 	/** FluidRenderer puts the surface of still water and lava at 8/9 of the block minus 0.001. Here it is at the full block. */
 	private static final float FLUID_DROP = 1f - (8f / 9f - 0.001f);
 	private static final Identifier WATER_TEXTURE = Identifier.withDefaultNamespace("textures/block/water_still.png");
@@ -50,6 +52,11 @@ final class DhQuads {
 
 	private static boolean isLava(ByteBuffer source, int base) {
 		return source.get(base + 12) == EDhApiBlockMaterial.LAVA.index;
+	}
+
+	/** {@link DhEmitters} decides which blocks have this material. */
+	private static boolean isEmissive(ByteBuffer source, int base) {
+		return source.get(base + 12) == EDhApiBlockMaterial.ILLUMINATED.index;
 	}
 
 	private static boolean isTranslucent(ByteBuffer source, int base) {
@@ -94,8 +101,8 @@ final class DhQuads {
 				green = lavaColor >> 8 & 255;
 				blue = lavaColor & 255;
 			} else {
-				// The block light is light received, not emitted, so it stays out.
-				info = face | (source.getShort(base + 6) & 15) << 26;
+				// The block light is what reaches the block above, not what this one emits, so it stays out.
+				info = face | (source.getShort(base + 6) & 15) << 26 | (isEmissive(source, base) ? EMISSIVE : 0);
 			}
 			int brightness = water ? waterBrightness : 255;
 			MemoryUtil.memPutInt(infos + quads * 8L, brightness << 24 | red << 16 | green << 8 | blue);

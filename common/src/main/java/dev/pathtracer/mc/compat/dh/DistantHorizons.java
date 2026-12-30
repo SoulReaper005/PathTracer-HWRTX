@@ -17,7 +17,10 @@ public final class DistantHorizons {
 
 	private DistantHorizons() {}
 
-	/** Starts watching for the changes that Distant Horizons makes to vanilla options on its first frame. */
+	/**
+	 * Call before the first world loads. Starts watching for the block states that Distant Horizons wraps, once each, and
+	 * for the changes that it makes to vanilla options on its first frame.
+	 */
 	public static void attach() {
 		if (!INSTALLED || failed || bridge != null) return;
 		try {

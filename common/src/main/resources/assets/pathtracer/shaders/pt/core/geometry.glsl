@@ -64,6 +64,9 @@ uint quadIndex(SectionEntry e, int geom, int prim) {
 #define LOD_ENTRY (1u << 31)
 #define LOD_COVERAGE_SIZE 256
 
+// On LOD quads only: a full block that is a light source. DhQuads has the same flag.
+#define LOD_EMISSIVE (1u << 6)
+
 bool isLod(SectionEntry e) { return (e.packedUV & LOD_ENTRY) != 0u; }
 
 vec3 lodNormal(uvec2 info) {
