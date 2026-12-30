@@ -99,6 +99,11 @@ final class FrameCapture {
 			frame.skyColor.set(fogColor.x, fogColor.y, fogColor.z);
 		}
 
+		// The same goes for the End. Its sky light has a color of its own.
+		if (sky.skybox == DimensionType.Skybox.END) {
+			frame.skyColor.set(gameRenderer.gameRenderState().lightmapRenderState.skyLightColor);
+		}
+
 		var ambient = gameRenderer.gameRenderState().lightmapRenderState.ambientColor;
 
 		if (ambient != null) {

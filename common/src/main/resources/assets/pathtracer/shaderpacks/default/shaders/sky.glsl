@@ -14,8 +14,8 @@ vec3 pt_moon_irradiance() {
 vec3 pt_sky(vec3 dir) {
 	if (pt.params.z == 1.0) return pt_srgb_to_linear(pt.skyColor.rgb);
 	if (pt.sunDir.w <= 0.0) {
-
-		return pt_srgb_to_linear(pt.skyColor.rgb) * 0.05;
+		// The End's sky light color is darker than a daytime sky, so it gets more.
+		return pt_srgb_to_linear(pt.skyColor.rgb) * (pt.params.z == 2.0 ? 0.09 : 0.05);
 	}
 	vec3 zenith = pt_srgb_to_linear(pt.skyColor.rgb);
 	vec3 horizon = mix(zenith, vec3(dot(zenith, vec3(0.333))) * 1.3 + 0.05 * pt_luminance(zenith), 0.6);
