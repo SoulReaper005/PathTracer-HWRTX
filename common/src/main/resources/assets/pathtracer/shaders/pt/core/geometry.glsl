@@ -248,7 +248,14 @@ vec3 glassFilter(uvec2 info, float alpha, bool shadow) {
 	vec3 transmission = vec3(0.98);
 	if ((info.y & MATERIAL_STAINED_GLASS) != 0u) {
 		vec3 dye = vec3((info.x >> 16) & 255u, (info.x >> 8) & 255u, info.x & 255u) / 255.0;
-		transmission = mix(vec3(0.98), pt_srgb_to_linear(dye), 0.78);
+		vec3 color = pt_srgb_to_linear(dye);
+		transmission = mix(vec3(0.98), color, 0.78);
+		if (shadow) {
+			// Blue skylight washes out the tint of shadows, so they get a purer color with the same brightness.
+			vec3 pure = mix(vec3(0.98), color, 0.97);
+			float brightest = max(pure.r, max(pure.g, pure.b));
+			transmission = pure * min(pt_luminance(transmission) / pt_luminance(pure), 0.98 / brightest);
+		}
 	}
 	if ((info.y & MATERIAL_TINTED_GLASS) != 0u) transmission = vec3(shadow ? 0.0 : 0.18);
 
