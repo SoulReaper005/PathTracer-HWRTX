@@ -8,6 +8,7 @@
 #define FULLBRIGHT_INTENSITY 1.0 // [0..8] Fullbright | Brightness of fullbright layers such as glowing text.
 
 // @group Image
+#define SHADOW_LIFT 1.0 // [0..3] Shadow lift | Brightens dark areas in the Overworld, such as caves, before tone mapping. Unlit areas stay black. Set to zero to disable.
 #define NETHER_SHADOW_LIFT 1.0 // [0..3] Nether shadow lift | Brightens dark areas in the Nether before tone mapping. Set to zero to disable.
 #define PT_TONE_MAPPING true // [false true] ACES 2.0 tone mapping | Maps scene brightness to the SDR or HDR output range.
 #define EXPOSURE 1.0 // [0.05..8] Exposure | Adjusts scene exposure before tone mapping.

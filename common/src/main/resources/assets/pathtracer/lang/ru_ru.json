@@ -39,6 +39,8 @@
   "pathtracer.pack.option.EXPOSURE.description": "Настраивает яркость сцены перед тонмаппингом.",
   "pathtracer.pack.option.NETHER_AMBIENT": "Фоновый свет Незера",
   "pathtracer.pack.option.NETHER_AMBIENT.description": "Масштабирует фоновый свет, заданный Minecraft для Незера. Ноль отключает его.",
+  "pathtracer.pack.option.SHADOW_LIFT": "Осветление теней",
+  "pathtracer.pack.option.SHADOW_LIFT.description": "Осветляет тёмные области обычного мира, например пещеры, перед тонмаппингом. Неосвещённые места остаются чёрными. Ноль отключает его.",
   "pathtracer.pack.option.NETHER_SHADOW_LIFT": "Осветление теней Незера",
   "pathtracer.pack.option.NETHER_SHADOW_LIFT.description": "Осветляет тёмные области Незера перед тонмаппингом. Ноль отключает его.",
   "pathtracer.pack.option.FULLBRIGHT_INTENSITY": "Самосвечение слоёв",
