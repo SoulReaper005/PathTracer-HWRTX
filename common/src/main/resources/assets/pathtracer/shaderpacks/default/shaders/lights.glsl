@@ -3,7 +3,9 @@
 #define PT_AMBIENT_LIGHT
 
 vec3 pt_ambient_light() {
-	return pt.params.z == 1.0 ? pt_srgb_to_linear(pt.ambientLight.rgb) * NETHER_AMBIENT : vec3(0.0);
+	if (pt.params.z == 1.0) return pt_srgb_to_linear(pt.ambientLight.rgb) * NETHER_AMBIENT;
+	// A faint fill, so that cave pockets that light does not reach are not pure black.
+	return vec3(pt.params.z == 0.0 && SHADOW_LIFT > 0.0 ? 0.006 : 0.0);
 }
 
 vec3 pt_block_light(vec3 color, float level, float d) {
