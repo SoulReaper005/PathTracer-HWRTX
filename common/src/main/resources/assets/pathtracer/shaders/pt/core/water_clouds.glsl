@@ -78,6 +78,7 @@ void renderWaterClouds(ivec2 hp, ivec2 size) {
 	float first;
 	vec3 color;
 	pt_indirectSky = false;
+	pt_reflectedSky = true;
 	if (!PT_TRACE_WATER_VOLUME(origin, ray * vec3(1, -1, 1), 8192.0, first, color)) {
 		target.pixels[index] = uvec4(0, 0, 0, floatBitsToUint(plane));
 		return;

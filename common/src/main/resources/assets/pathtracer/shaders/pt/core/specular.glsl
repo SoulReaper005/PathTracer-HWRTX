@@ -73,6 +73,7 @@ vec3 traceReflectionBranch(vec3 origin, vec3 direction, vec3 weight, ivec2 pixel
 	vec3 radiance = vec3(0);
 	hitDistance = 8192.0;
 	pt_indirectSky = false;
+	pt_reflectedSky = true;
 	for (int bounce = 0; bounce < 3 && remaining > 0; ++bounce) {
 		--remaining;
 		Hit hit, glass;

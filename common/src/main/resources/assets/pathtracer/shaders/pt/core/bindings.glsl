@@ -26,6 +26,9 @@ layout(set = 0, binding = 18, rgba16f) uniform readonly image2D rrOutput;
 layout(set = 0, binding = 10) uniform sampler3D pt_hdr_lut;
 vec3 pt_hdrInput;
 bool pt_indirectSky = false;
+// Set while pt_sky is evaluated for a reflection.
+#define PT_REFLECTED_SKY
+bool pt_reflectedSky = false;
 const int tracePass = PT_TRACE_PASS;
 
 vec3 pt_lut_coord(vec3 hdr, vec3 size) {
