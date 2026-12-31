@@ -1,4 +1,8 @@
 #if defined(PT_CLOUD_COMPOSITE) && defined(PT_CLOUD_MOTION)
+#ifndef PT_TRACE_WATER_VOLUME
+#define PT_TRACE_WATER_VOLUME(o, d, limit, first, color) pt_trace_volume(o, d, limit, first, color)
+#endif
+
 layout(buffer_reference, std430) buffer WaterCloudPixels {
 	uvec4 pixels[];
 };
@@ -74,7 +78,7 @@ void renderWaterClouds(ivec2 hp, ivec2 size) {
 	float first;
 	vec3 color;
 	pt_indirectSky = false;
-	if (!pt_trace_volume(origin, ray * vec3(1, -1, 1), 8192.0, first, color)) {
+	if (!PT_TRACE_WATER_VOLUME(origin, ray * vec3(1, -1, 1), 8192.0, first, color)) {
 		target.pixels[index] = uvec4(0, 0, 0, floatBitsToUint(plane));
 		return;
 	}
@@ -107,7 +111,7 @@ bool sampleWaterCloud(ivec2 pixel, vec3 origin, vec3 direction, float limit, out
 		path += weight * uintBitsToFloat(v.z);
 		color += weight * vec3(unpackHalf2x16(v.x), unpackHalf2x16(v.y).x);
 	}
-	if (sum == 0.0) return pt_trace_volume(origin, direction, limit, first, color);
+	if (sum == 0.0) return PT_TRACE_WATER_VOLUME(origin, direction, limit, first, color);
 	if (hits == 0.0) return false;
 	first = path / hits - length(origin - pt.camPos.xyz);
 	if (first <= 0.0 || first >= limit) return false;

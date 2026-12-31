@@ -123,7 +123,7 @@ Set `"options_file": "options.glsl"` in the manifest to expose [shader options](
 Boolean pairs create toggles, numeric ranges create sliders and lists create cycling selectors. A vertical bar separates the label from the tooltip. The compiler injects selected values as global macros and converts booleans to 0 or 1. The legacy manifest field `options` is also supported.
 
 - `PT_SKY_LIGHT_PERCENT` scales diffuse sky lighting. The default is 200.
-- `PT_CLOUD_SHADOW_STRENGTH` sets how much sunlight and moonlight Minecraft clouds block, from 0 to 1. The default is 0.65. Packs with volumetric clouds implement `pt_cloud_shadow` instead. They can also define `PT_COARSE_CLOUD_SHADOW(pos, light)` as a cheaper version for light bounces and fog.
+- `PT_CLOUD_SHADOW_STRENGTH` sets how much sunlight and moonlight Minecraft clouds block, from 0 to 1. The default is 0.65. Packs with volumetric clouds implement `pt_cloud_shadow` instead. They can also define `PT_COARSE_CLOUD_SHADOW(pos, light)` as a cheaper version for light bounces and fog. `PT_TRACE_WATER_VOLUME(o, d, limit, first, color)` can replace `pt_trace_volume` for clouds reflected in water.
 - `PT_TONE_MAPPING` enables the pack's output transform by default. The helper `pt_aces2_srgb` converts linear Rec.709 to encoded sRGB.
 - `PT_LAVA_BOUNCE` scales the light that diffuse rays pick up from lava in the Overworld. The default is 6. With diffuse GI enabled, Overworld lava is not in the light grid. Large lava lakes overflowed the grid cells, which left visible brightness edges on cave walls.
 - Define `PT_BLOCK_LIGHT_BOUNDED_RANGE` only if `pt_block_light` returns zero for distances greater than or equal to `level + 1`. This allows early distance culling.
