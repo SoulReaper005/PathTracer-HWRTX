@@ -15,6 +15,8 @@ vec3 traceRrDiffuse(ivec2 pixel, SurfacePixel surface, vec3 direction, uint seed
 	uint pathSeed = diffuseHash(seed + 197u);
 	vec3 value = vec3(0);
 	vec3 wi = diffuseDirection(normal, uvec2(pixel), 0u, 1u);
+	// Beyond the loaded chunks, diffuse rays end after 32 blocks and count as sky.
+	if (depth > max(256.0, float(pt.gridOrigin.w))) diffuseRayLimit = 32.0;
 	if (dot(geom, wi) > 0.0) {
 		CacheEntry ignored;
 		float hitDistance;

@@ -1,3 +1,5 @@
+float diffuseRayLimit = 8192.0;
+
 float lavaBounce(Hit h) {
 	bool lava = pt.params.z == 0.0 && section(h.entry).packedUV != 0u && (hitInfo(h).y & TERRAIN_LAVA) != 0u;
 	return lava ? PT_LAVA_BOUNCE : 1.0;
@@ -148,7 +150,12 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 			storeBounce(update, bounce);
 		}
 	} else if (extraBounce && broadDiffuse && (!worldCacheEnabled() || voxel || (pt.resolution.w & FRAME_THIRD_BOUNCE) != 0u)) {
-		bounce = secondBounce(pos, ng, surface, rng);
+		// Dark surfaces trace fewer second bounces and weigh them more. Distant terrain traces none.
+		float chance = clamp(3.0 * maxc(surface.albedo * (1.0 - surface.metallic) * surface.ao), 0.25, 1.0);
+		uint roulette = rng ^ 0x3c6ef372u;
+		if (!isLod(section(h.entry)) && (chance >= 1.0 || randomLight(roulette) < chance)) {
+			bounce = secondBounce(pos, ng, surface, rng) / chance;
+		}
 	}
 	return result + bounce + entityLighting(surface, ng, pos, direction, broadDiffuse);
 }
@@ -168,7 +175,7 @@ vec3 secondaryRadiance(vec3 origin, vec3 direction, uint rng, bool trainCache, o
 		glass.t = distance < 0.0 ? 0.5 * h.t : -1.0;
 		hit = true;
 	} else {
-		hit = traceSceneGeometry(origin, direction, h, glass);
+		hit = traceSceneGeometry(origin, direction, MASK_SCENE, diffuseRayLimit, h, glass);
 	}
 	float limit = hit ? h.t : 8192.0;
 	float tCloud;
