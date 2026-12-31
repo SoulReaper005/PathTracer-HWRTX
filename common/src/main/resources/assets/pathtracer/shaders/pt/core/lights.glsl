@@ -58,8 +58,30 @@ vec3 heldLightTransmission(PtLight light, vec3 o, vec3 d, float distance) {
 		MASK_SHADOW & ~MASK_TERRAIN);
 }
 
+vec3 dynamicLightTransmission(PtLight light, vec3 pos, vec3 ng) {
+	vec3 origin = pos + ng * surfaceOffset(pos);
+	vec3 delta = light.pos - pos;
+	float distance = length(delta);
+	vec3 wi = delta / max(0.001, distance);
+	return light.shadowFree > 0.0 ? heldLightTransmission(light, origin, wi, distance)
+		: shadowTransmission(origin, wi, distance, true, light.pos - 0.55, light.pos + 0.55);
+}
+
 vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) {
 	if (pt.dynamicLightCount == 0u) return vec3(0);
+	// With many lights, trace shadows for only one or two of them, picked by how much light they add without shadows.
+	// Visible surfaces need Ray Reconstruction to clean up the noise.
+	uint needed = tracePass == PASS_TRACE_PRIMARY ? FRAME_RR_MOTION : FRAME_SAMPLE_GI_LIGHTS;
+	uint picks = diffuseOnly ? 1u : 2u;
+	bool sampleLights = (pt.resolution.w & needed) != 0u && pt.dynamicLightCount > picks;
+	uint rng = 0u;
+	if (sampleLights) {
+		uvec3 bits = floatBitsToUint(pos);
+		rng = diffuseHash(bits.x ^ diffuseHash(bits.y ^ diffuseHash(bits.z ^ pt.frameIndex)));
+	}
+	uint selected[2];
+	vec3 selectedLight[2];
+	float weightSum = 0.0;
 	vec3 total = vec3(0);
 	Lights sources = Lights(pt.dynamicLightsAddr);
 	EntityBuckets buckets = EntityBuckets(pt.dynamicLightsAddr + uint64_t(pt.dynamicLightCount) * 32u);
@@ -75,9 +97,21 @@ vec3 entityLighting(PtSurface s, vec3 ng, vec3 pos, vec3 dir, bool diffuseOnly) 
 		vec3 wi = delta / max(0.001, distance);
 		vec3 value = lightResponse(s, ng, wi, -dir, diffuseOnly) * pt_block_light(light.color, light.level, distance);
 		if (maxc(value) < 1e-6) continue;
-		vec3 origin = pos + ng * surfaceOffset(pos);
-		total += value * (light.shadowFree > 0.0 ? heldLightTransmission(light, origin, wi, distance)
-			: shadowTransmission(origin, wi, distance, true, light.pos - 0.55, light.pos + 0.55));
+		if (!sampleLights) {
+			total += value * dynamicLightTransmission(light, pos, ng);
+			continue;
+		}
+		float weight = pt_luminance(value);
+		weightSum += weight;
+		for (uint k = 0u; k < picks; ++k) {
+			if (randomLight(rng) * weightSum >= weight) continue;
+			selected[k] = i;
+			selectedLight[k] = value / weight;
+		}
+	}
+	if (weightSum <= 0.0) return total;
+	for (uint k = 0u; k < picks; ++k) {
+		total += selectedLight[k] * (weightSum / float(picks)) * dynamicLightTransmission(sources.l[selected[k]], pos, ng);
 	}
 	return total;
 }
