@@ -283,6 +283,7 @@ public final class TraceRenderer implements AutoCloseable {
 				lightingBarrier(cb);
 				pipelines.dispatch(cb, RENDER_CLOUDS, cloudWidth, cloudHeight);
 			}
+			profiler.endPass(cb, slot, Pass.CLOUDS);
 
 			if (useRr || clouds) lightingBarrier(cb);
 			pipelines.dispatch(cb, indirect ? TRACE_PRIMARY : DIRECT_ONLY, renderWidth, renderHeight);
@@ -292,6 +293,7 @@ public final class TraceRenderer implements AutoCloseable {
 				lightingBarrier(cb);
 				pipelines.dispatch(cb, REFLECT_CLOUDS, Math.ceilDiv(renderWidth, 2), Math.ceilDiv(renderHeight, 2));
 			}
+			profiler.endPass(cb, slot, Pass.REFLECT_CLOUDS);
 
 			if (useRr) {
 				if (!recordReconstruction(cb, stack, slot, f, mode, resetRr, cacheEnabled, halfResRr)) {

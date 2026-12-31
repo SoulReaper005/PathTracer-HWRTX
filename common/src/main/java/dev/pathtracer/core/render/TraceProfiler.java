@@ -19,7 +19,7 @@ import static org.lwjgl.vulkan.VK13.*;
 
 final class TraceProfiler implements AutoCloseable {
 	enum Pass {
-		FOG, PRIMARY, DIFFUSE_OR_RR_INPUTS, SPECULAR_OR_RR_EVALUATE, SPATIAL_FILTER, RESOLVE, CACHE_UPDATE, COPY
+		FOG, CLOUDS, PRIMARY, REFLECT_CLOUDS, DIFFUSE_OR_RR_INPUTS, SPECULAR_OR_RR_EVALUATE, SPATIAL_FILTER, RESOLVE, CACHE_UPDATE, COPY
 	}
 
 	enum CachePass {
@@ -33,6 +33,7 @@ final class TraceProfiler implements AutoCloseable {
 	private final GpuTimers cacheTimers;
 	private final Buf[] queueCounts = new Buf[FrameRing.SLOTS];
 	private final int[] queueSizes = new int[FrameRing.SLOTS];
+	private Buf drainTarget;
 	private double queueFraction = -1;
 
 	TraceProfiler(VkCtx ctx) {
@@ -87,11 +88,11 @@ final class TraceProfiler implements AutoCloseable {
 		if (!enabled()) return;
 
 		passTimers.beginSlot(cb, slot);
-		passTimers.mark(cb, slot, 0);
+		mark(cb, slot, passTimers, 0);
 	}
 
 	void endPass(VkCommandBuffer cb, int slot, Pass pass) {
-		if (enabled()) passTimers.mark(cb, slot, pass.ordinal() + 1);
+		if (enabled()) mark(cb, slot, passTimers, pass.ordinal() + 1);
 	}
 
 	void skipIndirect(VkCommandBuffer cb, int slot) {
@@ -106,11 +107,24 @@ final class TraceProfiler implements AutoCloseable {
 		if (!enabled()) return;
 
 		cacheTimers.beginSlot(cb, slot);
-		cacheTimers.mark(cb, slot, 0);
+		mark(cb, slot, cacheTimers, 0);
 	}
 
 	void endCachePass(VkCommandBuffer cb, int slot, CachePass pass) {
-		if (enabled()) cacheTimers.mark(cb, slot, pass.ordinal() + 1);
+		if (enabled()) mark(cb, slot, cacheTimers, pass.ordinal() + 1);
+	}
+
+	/**
+	 * A timestamp behind a barrier can be written before the dispatches in front of the barrier are done,
+	 * and their time then counts for the next pass. A small fill between two barriers does wait for them.
+	 */
+	private void mark(VkCommandBuffer cb, int slot, GpuTimers timers, int index) {
+		if (drainTarget == null) drainTarget = Buf.device(ctx, Integer.BYTES, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+		Vk.fullBarrier(cb);
+		vkCmdFillBuffer(cb, drainTarget.handle, 0, Integer.BYTES, 0);
+		Vk.fullBarrier(cb);
+		timers.mark(cb, slot, index);
 	}
 
 	void finishFrame(VkCommandBuffer cb, MemoryStack stack, int slot, long queue, int pixels) {
@@ -154,6 +168,7 @@ final class TraceProfiler implements AutoCloseable {
 
 		passTimers.close();
 		cacheTimers.close();
+		if (drainTarget != null) drainTarget.close();
 
 		for (Buf count : queueCounts) {
 			if (count != null) count.close();

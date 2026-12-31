@@ -45,7 +45,9 @@ The bridge option `capture=false` skips all PNG captures. The helper rejects run
 
 Run `python tools/profile_rr.py build/cave-profile --cache` after warming up a stationary scene with profilePasses, native RR and the world GI cache enabled. This mode leaves lighting unchanged. The JSON report in build/rr-cache-*.json holds 100 samples and their medians. rr_train, rr_merge, rr_input and rr_misses are smoothed GPU timestamp intervals in milliseconds for passes 13, 4, 14 and 15. Treat very short intervals as timing estimates. The parent diffuse_or_rr_inputs includes those passes. Do not sum it with them.
 
-queue_percent is the deferred ray count divided by the full image pixel count times 100. It is not a cache miss probability per lookup. The profiler reads the counter on frame slot reuse and exposes the fraction as timing.rr_queue_fraction. Leaving the RR cache path invalidates all pending queue samples. After reactivation, wait for a frame slot to be reused before expecting the fraction and four RR timings. With pass profiling disabled, both timing.gpu_pass_ms and timing.rr_queue_fraction are absent. Profiling adds timestamps and a four-byte transfer. Measure release FPS separately.
+queue_percent is the deferred ray count divided by the full image pixel count times 100. It is not a cache miss probability per lookup. The profiler reads the counter on frame slot reuse and exposes the fraction as timing.rr_queue_fraction. Leaving the RR cache path invalidates all pending queue samples. After reactivation, wait for a frame slot to be reused before expecting the fraction and four RR timings. With pass profiling disabled, both timing.gpu_pass_ms and timing.rr_queue_fraction are absent. Profiling adds timestamps, a four-byte transfer and a full GPU drain between passes, so that each pass gets its own time. Measure release FPS separately.
+
+In gpu_pass_ms, fog, clouds, primary_only and reflect_clouds are separate passes. primary is the sum of fog and primary_only.
 
 ## RR input cost
 
