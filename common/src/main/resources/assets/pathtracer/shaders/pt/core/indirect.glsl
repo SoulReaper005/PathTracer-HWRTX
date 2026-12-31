@@ -135,8 +135,11 @@ vec3 secondaryHitRadiance(vec3 origin, vec3 direction, Hit h, uint rng, bool tra
 		surface.f0 = vec3(0);
 		surface.ao = 1.0;
 	}
+	// The cache splits its cells where samples differ. Randomly picked lights would look like such detail and
+	// keep cells near several torches splitting, so training evaluates every light.
+	bool sampleLights = (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u && tracePass != PASS_TRAIN_RR_CACHE;
 	vec3 result = directLight(surface, ng, pos, direction, !dynamicSurface && maxc(surface.emission) > 0.0,
-		broadDiffuse, (pt.resolution.w & FRAME_SAMPLE_GI_LIGHTS) != 0u, rng, false, origin);
+		broadDiffuse, sampleLights, rng, false, origin);
 	vec3 bounce = vec3(0);
 	if (canReuse && trainCache) {
 		update.radianceCount = vec4(result, 1);
