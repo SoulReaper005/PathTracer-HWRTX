@@ -14,6 +14,7 @@ Client-side mod for Minecraft Java Edition 26.4.1, available for Fabric and NeoF
 | Fabric | Loader 0.20.1, Fabric API 0.170.1+26.4.1 |
 | NeoForge | 26.4.1.7-beta |
 | Sodium (optional) | 0.9.4 for the same loader |
+| Distant Horizons (optional) | 3.5.0 for the same loader |
 
 The renderer requires an NVIDIA GPU with Vulkan acceleration structure and ray query support. Installing Iris disables tracing. HDR output requires an scRGB-capable display configuration.
 
@@ -32,6 +33,8 @@ Each loader has its own JAR. Install only the one that matches your profile.
 4. Start the client. Initial resource loading includes shader compilation and GPU resource allocation.
 
 Sodium is optional on both loaders. With it installed, the LuxelWave options appear in Sodium's video settings.
+
+Distant Horizons is also optional on both loaders and never bundled. LuxelWave needs version 3.5.0 or later for Minecraft 26.4.1. To path trace its distant terrain, turn on **Distant Horizons LODs** in Video Settings. The option is experimental and off by default. See the [release notes](docs/RELEASE.md) for what it covers and its known limitations.
 
 The mod includes a default shader pack. To install [VOLT](https://github.com/andrey231/VOLT) or another Pack API v1 implementation, place its ZIP or directory in `shaderpacks/`. Select the pack under **Options → Shader Packs** and confirm with **Done**.
 
@@ -80,7 +83,7 @@ python tools/release.py
 - **Geometry.** Worker threads tessellate 16 × 16 × 16 block sections. Each section has a compacted bottom-level acceleration structure (BLAS). Dynamic geometry includes entities, block entities, items, text and particles. The renderer rebuilds the top-level acceleration structure each frame. Reflections include captured mobs and the local player model in first-person view. When reflections are enabled, nearby living entities within 32 blocks can appear even outside the camera frustum. More distant mobs still depend on normal visibility checks.
 - **Water.** Nearby water shows the terrain below the surface. The transition to distant shading spans 36 to 96 blocks. Animated caustics modulate direct sunlight underwater.
 - **Diffuse GI.** Choose one, two (default) or three bounces. The extra bounce carries light deeper into shaded interiors. The diffuse ray budget applies only without Ray Reconstruction.
-- **Volumetric clouds.** VOLT 0.3.2 can switch between Minecraft clouds and a streamed library of 172 cloud shapes. Enable clouds in Video Settings first. The first cloud reflection on horizontal water uses half the internal width and height with temporal accumulation. The two history buffers use 28.1 MiB at 2560 × 1440 internal resolution.
+- **Volumetric clouds.** VOLT 0.3.3 can switch between Minecraft clouds and a streamed library of 172 cloud shapes. Enable clouds in Video Settings first. The first cloud reflection on horizontal water uses half the internal width and height with temporal accumulation. The two history buffers use 28.1 MiB at 2560 × 1440 internal resolution.
 - **Lighting.** A spatial grid indexes block emitters. The shader evaluates up to 64 candidates per pixel. Diffuse and specular paths use separate buffers. Water, glass and weather have dedicated shading paths.
 - **ReSTIR DI.** With either denoiser and diffuse GI or reflections enabled, static primary hits in cells containing more than eight block lights use two reservoirs per pixel. Each reservoir draws eight stratified candidates and combines them with reprojected samples from the previous pixel and a nearby pixel. Reuse requires compatible depth, geometric normal and ordered light list. Visibility is traced again for the selected lights. The two history buffers require 32 bytes per screen pixel. With denoising off or both indirect passes disabled, primary hits use exhaustive direct lighting. Direct lighting at secondary hits uses weighted light sampling.
 - **ReSTIR GI.** Enabled automatically with diffuse GI and either denoiser. The legacy restirGi configuration field is ignored. Both modes reconnect a neighboring path from the previous frame, correct its solid angle and test visibility. Sky paths retain their direction. The built-in denoiser also uses a reprojected temporal reservoir with a maximum path age of five frames and a stored sample count capped at two. Ray Reconstruction stores one fresh sample per diffuse sampling location. A visible neighbor contributes up to 25% of the indirect estimate. Its weight falls as the receiver displacement grows relative to the bounce distance or the solid-angle correction departs from unity. Dynamic receivers, glass crossings and glossy endpoints bypass history storage. This bounded approximation can introduce bias near occlusion boundaries and lag during lighting changes. Two 32-byte buffers per sampling location require 225 MiB at 2560 × 1440 with full-resolution Ray Reconstruction or 56.25 MiB with either half-resolution path.

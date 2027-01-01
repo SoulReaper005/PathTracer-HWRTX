@@ -40,7 +40,8 @@ def check_neoforge(archive):
     if manifest.get("license") != "MPL-2.0":
         raise ValueError("Unexpected NeoForge license")
     dependencies = {entry["modId"]: entry["type"] for entry in manifest["dependencies"]["pathtracer"]}
-    if dependencies != {"neoforge": "required", "minecraft": "required", "sodium": "optional"}:
+    if dependencies != {"neoforge": "required", "minecraft": "required", "sodium": "optional",
+                        "distanthorizons": "optional"}:
         raise ValueError("Unexpected NeoForge dependencies")
     if not {config["config"] for config in manifest["mixins"]}.issubset(archive.namelist()):
         raise ValueError("Missing NeoForge mixin config")
