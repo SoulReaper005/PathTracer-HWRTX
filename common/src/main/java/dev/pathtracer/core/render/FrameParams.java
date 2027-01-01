@@ -14,6 +14,8 @@ public final class FrameParams {
 	public final Vector3f sunDir = new Vector3f(0, 1, 0);
 	public final Vector3f moonDir = new Vector3f(0, -1, 0);
 	public float moonBrightness;
+	/** 0 at full moon, 2 at the third quarter, 4 at new moon, 6 at the first quarter. */
+	public float moonPhase;
 
 	public float celestial;
 	public final Vector3f skyColor = new Vector3f();

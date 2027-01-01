@@ -75,6 +75,7 @@ final class FrameCapture {
 		frame.celestial = overworldSky ? 1 : 0;
 		frame.sunDir.set(0, 1, 0).rotateX(sky.sunAngle).rotateY((float) Math.toRadians(-90));
 		frame.moonDir.set(0, 1, 0).rotateX(sky.moonAngle).rotateY((float) Math.toRadians(-90));
+		frame.moonPhase = overworldSky ? sky.moonPhase.index() : 0;
 		frame.moonBrightness = overworldSky ? 0.15f + 0.85f * Math.abs(4 - sky.moonPhase.index()) / 4f : 0;
 
 		if (sky.skyColor != null) {

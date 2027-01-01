@@ -62,10 +62,13 @@ layout(set = 0, binding = 5, scalar) uniform PtFrameUBO {
 	uint64_t currentWaterCloudAddr;
 	uint64_t previousWaterCloudAddr;
 	float cloudDriftDelta;
-	vec4 ambientLight;
+	vec4 ambientLight; // w holds the moon phase, see PT_MOON_PHASE
 	ivec4 lodWindow; // chunk x and z where the coverage bitmap starts, then the LOD distance in blocks, 0 without LODs
 	uint64_t lodCoverageAddr;
 } pt;
+
+// 0 at full moon, 2 at the third quarter, 4 at new moon, 6 at the first quarter
+#define PT_MOON_PHASE pt.ambientLight.w
 
 #define PT_FLAG_EMISSIVE 1
 #define PT_FLAG_ENTITY   2
